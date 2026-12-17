@@ -1,304 +1,294 @@
-# Ultrasound Beamforming GPU Optimization Report
+# CUDA Beamforming: Base vs Opt
 
-## 1. Overview
+## Overview
 
-This report summarizes the CUDA beamforming optimization work for the ultrasound image reconstruction pipeline. The main target was `beamform_baseline_kernel`, especially its TX/RX channel loops and 9-tap RF interpolation.
+This report compares the original CUDA beamformer (**Base**) with the
+optimized implementation (**Opt**). It focuses on their implementation
+differences and what the available Nsight Compute and Nsight Systems
+measurements show.
 
-The original baseline was `ver1`. The optimized implementation is descended from `ver4` and includes the later `ver33` sample-mapping change. It combines 8 CUDA streams, a 1024-thread default block, shared channel positions, TX distance caching, direct 9-tap accumulation, interpolation boundary splitting, explicit FMA, RF row-base hoisting, and precomputed sample scaling with shift/mask mapping.
+- GPU: NVIDIA GeForce RTX 3070 (compute capability 8.6, 8 GiB)
+- Profile workload: Case 01
+- Base source: [`src/baseline/beamform.cu`](../src/baseline/beamform.cu)
+- Opt source: [`src/optimized/beamform.cu`](../src/optimized/beamform.cu)
 
-Hardware:
+## Base
 
-- GPU: NVIDIA GeForce RTX 3070
-- Compute capability: 8.6
-- GPU memory: 8192 MiB
+Base assigns one CUDA thread to each upsampled output sample. For each beam,
+it launches the kernel, synchronizes, copies the result to the host, and then
+continues to the next beam. Its default block size is 256 threads.
 
-Test cases: 01 through 06.
+For each output sample, the kernel loops over every TX/RX pair and performs
+the RF sample-index calculation and 9-tap interpolation. Each tap checks its
+RF boundary inside the loop.
 
-## 2. Checked-in Optimized Configuration
+### Base profile analysis
 
-The checked-in optimized source contains the following optimizations:
+The Case 01 Nsight Compute profile measured a 10.25 ms kernel duration and
+22.81% achieved occupancy. It averaged 2.74 active warps and 0.48 eligible
+warps per scheduler. The L1/TEX hit rate was 96.81%, while DRAM throughput
+was 4.12%.
 
-1. 1024 threads/block
-2. 8 CUDA streams
-3. `-use_fast_math`
-4. Shared-memory cache for `xchan`
-5. TX distance cache
-6. Explicit interpolation boundary split
-7. Direct 9-tap accumulation
-8. Explicit `__fmaf_rn` operations
-9. RF row-base hoisting outside the RX loop
-10. Precomputed sample scaling and shift/mask sample-index mapping from ver33
+The low eligible-warp count indicates that relatively few warps were ready to
+issue instructions at a given time in this profiled launch. The low DRAM
+throughput does not, by itself, identify the kernel's limiting factor.
 
-The implementation is in [`src/optimized/beamform.cu`](../src/optimized/beamform.cu).
+## Opt
 
-## 3. Archived ver4 Timing Batch
+Opt keeps the one-thread-per-output-sample mapping and the same RF data
+layout, while changing the following:
 
-These are archived medians from a five-run ver4 benchmark batch. They are historical measurements and were not reproduced from the checked-in source snapshot. This is a separate measurement batch from the interleaved baseline comparison in the next section; the two tables should not be combined.
-
-| Case | Median beamforming time |
-|---|---:|
-| 01 | 1.06559 s |
-| 02 | 1.08794 s |
-| 03 | 1.04956 s |
-| 04 | 0.34871 s |
-| 05 | 1.85224 s |
-| 06 | 0.63377 s |
-
-Each case produced identical beam data across five runs.
-
-## 4. Archived Baseline versus ver4 Comparison
-
-This archived comparison used the original `ver1` baseline and five interleaved runs per case. The optimized timing is from ver4 before the ver33 sample-mapping change was merged. Therefore this table does not measure the exact optimized source currently checked in.
-
-| Case | ver1 median | ver4 (pre-ver33) median | Speedup | Time reduction |
-|---|---:|---:|---:|---:|
-| 01 | 2.18590 s | 1.05240 s | 2.077x | 51.86% |
-| 02 | 2.11660 s | 1.02872 s | 2.058x | 51.40% |
-| 03 | 1.96349 s | 0.96856 s | 2.027x | 50.67% |
-| 04 | 0.44397 s | 0.33729 s | 1.316x | 24.03% |
-| 05 | 2.48593 s | 1.76486 s | 1.409x | 29.01% |
-| 06 | 1.12026 s | 0.59790 s | 1.874x | 46.63% |
-
-This archived comparison reports approximately 1.32x to 2.08x speedup over the original baseline across the six cases.
-
-## 5. Accuracy
-
-The original project recorded these truth-validation results for the optimized mainline. They were not rerun from this repository because the input and truth datasets are not included. The implementation did not retain exact baseline bitwise beam data because `-use_fast_math` changes floating-point evaluation.
-
-Ground-truth validation results:
-
-| Case | Accuracy |
-|---|---:|
-| 01 | 100% |
-| 02 | 99.9991% |
-| 03 | 100% |
-| 04 | 99.9952% |
-| 05 | 100% |
-| 06 | 100% |
-
-All cases were accepted. Beam data was also identical across five runs of that historical mainline for every case.
-
-## 6. Optimization Evolution
-
-| Version | Experiment | Result |
+| Area | Base | Opt |
 |---|---|---|
-| ver1 | Original GPU baseline | Baseline |
-| ver2 | 9-tap loop and tap arrays | Faster than ver1 |
-| ver3 | 4 CUDA streams | 37.8% faster than ver2 |
-| ver4 | 8 CUDA streams | Faster than 4-stream ver3 |
-| ver6 | Warp RF sharing | About 37% slower |
-| ver7 | Two output samples/thread | About 16.5% slower than ver4 |
-| ver8 | Interpolation coefficients in constant memory | About 3x slower |
-| ver9 | `xchan` in constant memory | About 4.3% slower |
-| ver10 | Shared-memory `xchan` | About 2.62% faster |
-| ver11 | `-use_fast_math` | About 7.16% faster |
-| ver12 | Cache RX distances in a local array | About 18.3% slower |
-| ver13 | Cache TX distances | About 1.31% faster |
-| ver14 | `float4` RF loads | More than 2x slower |
-| ver15 | `__ldg()` RF loads | About 12.37% slower |
-| ver16 | `[tx][sample][rx]` RF layout | About 49.7% slower |
-| ver17 | Texture-object RF cache | About 8.87% slower |
-| ver18 | 24-register limit | About 6.30% slower |
-| ver19 | 16-register limit | About 5.86% slower |
-| ver20 | Reciprocal-square-root distance | About 3.0% slower |
-| ver21 | 9-tap boundary split | About 7.34% faster |
-| ver22 | Direct 9-tap accumulation | About 2.05% faster |
-| ver23 | Fully written coefficient indices | About 2.01% faster |
-| ver24 | Explicit `__fmaf_rn` accumulation | About 2.76% faster |
-| ver25 | RF row-base hoisting | About 3.18% faster |
-| ver26 | Precomputed sample scale/offset | 0-1.06% case-dependent, not adopted |
-| ver29 | TX/RX-pair work unit with atomicAdd | About 54.8% slower |
-| ver33 | Precomputed sample scale/offset and shift/mask mm/nn | 4-6.5% faster on 02-05, mixed on 01/06, adopted |
-| ver34 | Removed the redundant `nn<upsamp` guard | Exact in all cases, mixed -5.97% to +6.19%, not adopted |
-| ver31 | One kernel launch for all beams | Case-dependent; Case 01 improved, but results were mixed across 01-06, not adopted |
-| ver32 | TX/shared-distance tile with block TX summation | Corrected variants passed accuracy validation but remained slower than the mainline, not adopted |
+| Beam scheduling | Processes beams sequentially | Queues beams round-robin across 8 CUDA streams |
+| Synchronization and output | Synchronizes and copies after each beam | Synchronizes after queuing the beams, then copies results |
+| Default block size | 256 threads | 1024 threads |
+| Channel positions | Reads channel positions from global memory | Loads channel positions into shared memory per block |
+| TX path distance | Computes the TX path during the TX/RX loop | Precomputes TX path distances for reuse in the RX accumulation |
+| Sample indexing | Uses division and modulo for the upsample factor of 8 | Uses shift and mask for the same index mapping |
+| Interpolation | Loops over 9 taps with a boundary check per tap | Uses an unrolled interior fast path and a boundary-safe edge path |
+| Address calculation | Rebuilds the RF address for each tap | Hoists the TX/RX row base outside the tap accumulation |
+| Accumulation | Uses regular multiply-add expressions | Uses explicit fused multiply-add operations |
+| Math build option | Default math behavior | Built with `-use_fast_math` |
 
-## 7. Block Size and Stream Count
+Together, these changes target launch/synchronization overhead, repeated
+address and index work, and interpolation overhead. Opt also allocates space
+for all beam outputs so independent beam kernels can be queued before the
+device-wide synchronization.
 
-Block-size testing showed case-dependent behavior:
+### Five-run Base-to-Opt benchmark
 
-| Case | Best block size | Median |
+The current checked-in Base and Opt sources were built and compared using
+five interleaved runs per case on the RTX 3070. Values are median times for
+the beamforming stage.
+
+| Case | Base | Opt | Speedup | Time reduction |
+|---|---:|---:|---:|---:|
+| 01 | 2.25964 s | 1.04776 s | 2.157x | 53.63% |
+| 02 | 2.12250 s | 1.00564 s | 2.111x | 52.62% |
+| 03 | 2.05812 s | 0.98183 s | 2.096x | 52.29% |
+| 04 | 0.47678 s | 0.34999 s | 1.362x | 26.59% |
+| 05 | 2.64425 s | 1.76842 s | 1.495x | 33.12% |
+| 06 | 1.16714 s | 0.62046 s | 1.881x | 46.84% |
+
+The geometric mean speedup across the six cases is **1.82x**. These timings
+measure the beamforming stage, not the complete reconstruction pipeline.
+Per-run measurements are available in
+[`benchmarks/ablation_timings.csv`](../benchmarks/ablation_timings.csv).
+
+### Does streaming alone make Base fastest?
+
+In a separate five-run interleaved experiment, the Base kernel body and
+256-thread block were kept unchanged. Only beam scheduling, output buffers,
+and synchronization/copy timing were changed to queue beams across streams.
+This isolates the effect of applying the multi-stream strategy to the
+original kernel.
+
+| Case | Base sequential | Base + 8 streams | Current Opt | Base + 8-stream speedup |
+|---|---:|---:|---:|---:|
+| 01 | 2.09299 s | 1.21640 s | 1.02607 s | 1.721x |
+| 02 | 2.14771 s | 1.22470 s | 1.02468 s | 1.754x |
+| 03 | 2.05003 s | 1.14920 s | 0.98706 s | 1.784x |
+| 04 | 0.46809 s | 0.36841 s | 0.34842 s | 1.271x |
+| 05 | 2.60061 s | 2.08332 s | 1.77766 s | 1.248x |
+| 06 | 1.19477 s | 0.66328 s | 0.58912 s | 1.801x |
+
+Using 8 streams with the Base kernel alone achieved a **1.58x geometric-mean
+speedup** over sequential Base. The current Opt achieved **1.81x** in the
+same batch and was faster than Base + 8 streams in every case. Thus, the
+faster single-kernel Base profile does not make Base + streams the fastest
+overall; streaming helps substantially, and the current Opt's combined
+kernel and configuration changes add further benefit. The Base-kernel
+stream-count comparison measured 1.02x, 1.50x, 1.58x, and 1.57x geometric
+mean speedups for 1, 4, 8, and 12 streams, respectively.
+
+Raw results for this focused test are in
+[`benchmarks/base_kernel_streaming_timings.csv`](../benchmarks/base_kernel_streaming_timings.csv).
+
+### Why does Opt beat Base + 8 streams?
+
+The Case 01 Nsight Systems traces show that both versions queue the same 188
+beam kernels across 8 streams. The default Base + 8-stream build (256 threads)
+actually reaches more simultaneous kernels than Opt, so Opt's lead is not
+explained by using more streams or obtaining more overlap. All three traces
+overlap for at least 99% of their kernel timeline; the peak
+simultaneous-kernel counts are shown below.
+
+| Variant | Block / grid | Mean / median live kernel duration | Kernel timeline span | Peak simultaneous kernels |
+|---|---:|---:|---:|---:|
+| Base + 8 streams | 256 / 64 | 30.90 / 28.67 ms | 0.951 s | 8 |
+| Base + 8 streams, block-size control | 1024 / 16 | 18.32 / 15.48 ms | 0.923 s | 6 |
+| Opt, same block size | 1024 / 16 | 16.99 / 14.50 ms | 0.793 s | 7 |
+
+Kernel durations in this table are individual GPU activities from one live
+multi-stream trace; their sum exceeds the elapsed timeline because kernels
+overlap. The control build changes only Base's block size from 256 to 1024;
+its kernel body and 8-stream scheduling remain unchanged. The traces show why
+the isolated NCU result is not predictive of live execution: a separate
+single-launch replay measured Base + 8 streams at 10.80 ms and Opt at 13.19 ms,
+but under the full stream workload the Base kernel's live durations are
+longer. The replay and live trace measure different execution conditions.
+
+An unprofiled, five-run interleaved Case 01 test gives a better estimate of
+stage time:
+
+| Variant | Median beamforming time |
+|---|---:|
+| Base + 8 streams, 256 threads | 1.18393 s |
+| Base + 8 streams, 1024 threads | 1.13755 s |
+| Opt, 8 streams, 1024 threads | 0.98765 s |
+
+Changing Base to 1024 threads per block reduces this case's median by about
+4%; Opt is still about 13% faster than the block-size-matched Base control.
+This shows that block size contributes, but does not account for Opt's full
+lead. The remaining difference is consistent with the combined Opt kernel
+changes (including the interpolation fast path and reduced index/address
+work), but this comparison does not isolate the contribution of each change.
+The existing ablations found that removing fast math was effectively neutral
+and removing the boundary split was about 1.9% slower; other kernel changes
+were not individually ablated. Treat the trace as diagnostic evidence and the
+interleaved stage timings as the performance comparison.
+
+The raw five-run measurements are in
+[`benchmarks/case01_blocksize_interleaved.csv`](../benchmarks/case01_blocksize_interleaved.csv).
+The matched Nsight Systems traces are
+[Base 256](./nsight/base_stream8_256_case01.nsys-rep),
+[Base 1024 control](./nsight/base_stream8_1024_case01.nsys-rep), and
+[Opt 1024](./nsight/opt_stream8_1024_case01.nsys-rep).
+
+### Ablation results
+
+To see which changes matter in the current implementation, we changed one
+configuration or feature at a time, kept the other Opt settings fixed, and
+compared five interleaved runs across all six cases. The table shows the sum
+of each case's median beamforming time; lower is better.
+
+| Build variant | Six-case sum of medians | Change vs Opt |
 |---|---:|---:|
-| 01 | 768 | 1.01810 s |
-| 02 | 1024 | 1.06393 s |
-| 03 | 768 | 0.99799 s |
-| 04 | 768 | 0.33181 s |
-| 05 | 1024 | 1.77905 s |
-| 06 | 1024 | 0.60928 s |
+| Base | 10.7284 s | +85.8% |
+| Opt: 8 streams, 1024 threads | 5.7741 s | Reference |
+| Opt: 1 stream, 1024 threads | 11.8428 s | +105.1% |
+| Opt: 4 streams, 1024 threads | 5.8592 s | +1.5% |
+| Opt: 12 streams, 1024 threads | 5.7798 s | +0.1% |
+| Opt: 8 streams, 768 threads | 5.7692 s | -0.1% |
+| Opt without interpolation boundary split | 5.8812 s | +1.9% |
+| Opt without `-use_fast_math` | 5.7814 s | +0.1% |
 
-Stream-count testing showed:
+Interpretation:
 
-| Case | Best stream count | Median |
+- Reducing execution to one stream more than doubled the six-case total,
+  supporting multi-stream scheduling as a high-impact change.
+- Four, eight, and twelve streams were close in the six-case aggregate, while
+  their per-case results differed. Eight streams remains a reasonable default,
+  not a proven per-case optimum.
+- The 768-thread block and 1024-thread block were effectively tied overall.
+- Removing the boundary-split path caused a small, mixed change across cases;
+  its contribution is modest compared with stream scheduling.
+- Removing `-use_fast_math` had no measurable aggregate timing penalty in
+  this run, and all six outputs remained accepted. It is a candidate to drop
+  if a follow-up confirms the result and favors simpler numerical behavior.
+
+These are screening results, not proof that every remaining kernel-level
+optimization is necessary. Differences near 1% should be treated as ties
+given the observed run-to-run variation. Shared-memory channel caching,
+TX-distance caching, row-base hoisting, and explicit FMA were not individually
+disabled in this ablation.
+
+### Why these optimization directions
+
+The directions came from inspecting the Base execution path and testing
+hypotheses about its repeated work:
+
+- **Beam scheduling:** Base launches, synchronizes, and copies each beam
+  before starting the next. Since beams are independent, queuing them on
+  multiple streams was a testable way to reduce serialized scheduling and
+  synchronization.
+- **Inner-loop work:** Every output sample traverses TX/RX pairs and performs
+  9-tap interpolation. Caching reusable channel data, splitting interior and
+  boundary interpolation paths, and hoisting RF address calculations were
+  hypotheses for reducing repeated work in that hot path.
+- **Index and arithmetic cost:** Replacing division/modulo for an upsample
+  factor of eight with shift/mask operations, and testing fast math and fused
+  multiply-add, targeted arithmetic repeated across the TX/RX loop.
+
+Changes were screened with timing experiments, and candidate mainline
+changes were checked for output correctness rather than assumed to be
+beneficial. The current paired Nsight Compute profiles show higher Opt
+occupancy, but also a longer Case 01 kernel duration. This is a useful
+reminder that occupancy is a diagnostic metric, not the optimization goal,
+and that no single counter proves a speedup.
+
+### Opt profile analysis
+
+The Case 01 Nsight Compute profile measured a 12.33 ms kernel duration and
+65.87% achieved occupancy. It averaged 7.91 active warps and 1.08 eligible
+warps per scheduler. The L1/TEX hit rate was 96.72%, and DRAM throughput was
+3.85%.
+
+Compared with Base, the profile shows higher occupancy and more eligible
+warps per scheduler, while cache hit rates are similar and measured DRAM
+throughput is lower. The warp-cycles-per-issued-instruction counter was
+19.13, compared with 7.53 for Base. These counters describe different
+execution characteristics; none alone establishes overall performance.
+
+## Profile Comparison
+
+The paired profiles used the same Case 01 input, RTX 3070, and eight Nsight
+Compute sections. Each report used 18 replay passes.
+
+- [Base profile](./nsight/baseline_ver1_case01.ncu-repz)
+- [Opt profile](./nsight/optimized_ver33_case01.ncu-repz)
+
+| Metric | Base | Opt |
 |---|---:|---:|
-| 01 | 8 | 1.04876 s |
-| 02 | 8 | 1.04400 s |
-| 03 | 12 | 1.02672 s |
-| 04 | 4 | 0.35594 s |
-| 05 | 12 | 1.78413 s |
-| 06 | 8 | 0.58386 s |
-
-The best block size and stream count varied by case. The checked-in implementation uses 1024 threads and 8 streams as a practical single default, not as the fastest setting for every case. These screening results are historical and were not rerun from this repository checkout.
-
-## 8. Rejected or Not-Recommended Changes
-
-The following ideas were tested and rejected because they were slower, less stable, or too complex:
-
-- Constant memory interpolation coefficients
-- Constant memory `xchan`
-- Warp-level RF sharing
-- Two samples per thread
-- Pair/atomic accumulation
-- Reciprocal-square-root distance replacement
-- `float4` RF loading
-- `__ldg()` RF loading
-- Texture-object RF loading
-- `[tx][sample][rx]` RF layout
-- 16/24-register limits
-- RX-distance caching
-- The ver26 precomputed sample scale/offset variant (distinct from the adopted ver33 mapping)
-- Two-stream execution
-
-## 9. Bottleneck Assessment
-
-The kernel still spends substantial work in:
-
-- `Nchan` TX x `Nchan` RX pairs per output sample (128 x 128 in most cases; Case 04 uses 64 x 64)
-- One square root for RX and cached TX distances
-- 9-tap RF/coefficients multiplication and accumulation
-- Integer sample-index conversion
-- Global RF loads
-- 188-beam scheduling through streams
-
-Small incremental optimization now produces only 1-3% improvements. Further work should therefore focus on larger structural changes rather than extra local micro-optimizations.
-
-## 10. Recommended Next Phase
-
-The original experiments also tested one-launch and TX/shared-distance tiling approaches; neither produced a faster, validated replacement across the cases. Further work should start with fresh full-pipeline and kernel profiling, then evaluate changes against all six cases:
-
-1. Measure the complete pipeline, including RF loading, host-to-device transfer, beamforming, and scan conversion.
-2. Use Nsight Systems to identify whether host/device transfer overlap is currently limiting total runtime.
-3. Use Nsight Compute to profile a representative kernel after selecting a candidate change.
-4. Re-run the same five-run, interleaved benchmark and truth validation before adopting any new implementation.
-
-## 11. Conclusion
-
-The archived ver1-versus-ver4 comparison reports 1.316x to 2.077x beamforming speedup across the six test cases, with accepted ground-truth accuracy. These historical figures should not be presented as a fresh benchmark of the checked-in ver33-inclusive source.
-
-The remaining gains are likely to require changes to work partitioning or memory layout. The current kernel is close to the practical limit of the tested micro-optimization approach.
-
-# Nsight Performance Analysis Report
-
-## Nsight Systems
-
-No Nsight Systems trace is included in this baseline-versus-optimized profile
-set. A matched trace for both builds would be needed to compare stream overlap.
-
-## Nsight Compute: Original ver1 Baseline
-
-The freshly collected original GPU baseline profile is:
-
-- [ver1 Case 01 profile](./nsight/baseline_ver1_case01.ncu-repz)
-
-Representative launch:
-
-- Block size: 256
-- Grid: 64 blocks
-- Registers/thread: 38 (40 allocated)
-- Kernel duration: 10.25 ms
-- Memory throughput: 39.73%
-- DRAM throughput: 4.12%
-- L1/TEX hit rate: 96.81%
-- L2 hit rate: 30.74%
-- Warp cycles per issued instruction: 7.53
-- Active warps per scheduler: 2.74
-- Eligible warps per scheduler: 0.48
-
-Achieved occupancy was 22.81%.
-
-## Nsight Compute: Current Optimized Build
-
-The optimized profile was collected from the checked-in ver33 source:
-
-- [Optimized ver33 Case 01 profile](./nsight/optimized_ver33_case01.ncu-repz)
-
-Representative launch:
-
-- Block size: 1024
-- Grid: 16 blocks
-- Registers/thread: 40
-- Kernel duration: 12.33 ms
-- Memory throughput: 32.90%
-- DRAM throughput: 3.85%
-- L1/TEX hit rate: 96.72%
-- L2 hit rate: 26.68%
-- Warp cycles per issued instruction: 19.13
-- Active warps per scheduler: 7.91
-- Eligible warps per scheduler: 1.08
-- Achieved occupancy: 65.87%
-
-Both reports were collected on the same RTX 3070 with CUDA line information,
-the same eight NCU sections, and the same Case 01 input. NCU used 18 replay
-passes for each profile. The builds retain their intended settings: 256
-threads/block for ver1, and 1024 threads/block plus `-use_fast_math` for
-ver33. The sections are `SpeedOfLight`, `MemoryWorkloadAnalysis`,
-`LaunchStats`, `Occupancy`, `SchedulerStats`, `WarpStateStats`,
-`InstructionStats`, and `SourceCounters`.
-
-Both builds used `-lineinfo`, but the NCU Source page currently reports
-SASS-level instructions; C++ source-line correlation has not been verified.
-
-| Metric | ver1 baseline | ver33 optimized |
-|---|---:|---:|
-| Block size | 256 | 1024 |
-| Grid size | 64 | 16 |
-| Registers/thread | 38 (40 allocated) | 40 |
+| Block / grid size | 256 / 64 | 1024 / 16 |
+| Registers per thread | 38 (40 allocated) | 40 |
 | Kernel duration | 10.25 ms | 12.33 ms |
 | Memory throughput | 39.73% | 32.90% |
 | DRAM throughput | 4.12% | 3.85% |
 | L1/TEX hit rate | 96.81% | 96.72% |
 | L2 hit rate | 30.74% | 26.68% |
-| Warp cycles/instruction | 7.53 | 19.13 |
 | Achieved occupancy | 22.81% | 65.87% |
+| Active warps per scheduler | 2.74 | 7.91 |
+| Eligible warps per scheduler | 0.48 | 1.08 |
+| Warp cycles per issued instruction | 7.53 | 19.13 |
 
-These are single-kernel Nsight measurements, not end-to-end benchmark
-results. The profiler adds overhead, and the launch configurations differ.
-Do not use these durations as speedup claims; the five-run interleaved
-benchmark above is a separate historical ver4 measurement.
+The profiled Opt kernel took longer in this Case 01 launch. This is a
+single-kernel Nsight measurement with different launch configurations, not
+an end-to-end benchmark; it should not be used to conclude that Opt is
+slower overall. The matched beamforming-stage benchmark above shows that
+the complete multi-beam workload is faster with Opt.
 
-## Nsight Interpretation
+### Why the single-kernel profile can differ from beamforming runtime
 
-The optimized profile indicates the following for the current ver33 kernel:
+The NCU profile replays one kernel launch in isolation. It does not represent
+the live durations and resource contention of 188 queued beam kernels. The
+Nsight Systems trace shows both implementations using the same 8-stream,
+188-kernel schedule, while the five-run Case 01 timing confirms that Opt
+remains faster when Base is also configured with 1024 threads per block.
+Higher occupancy or a faster isolated launch alone therefore cannot predict
+the complete multi-beam stage time.
 
-1. DRAM throughput is low in this sampled launch; this does not imply the
-   kernel has no memory-latency stalls.
-2. The L1/TEX hit rate is high at about 96.7%.
-3. Achieved occupancy is about 65.9%, with about 1.08 eligible warps per
-   scheduler on average.
-4. Warp cycles per issued instruction are higher than in the baseline
-   profile; that counter alone does not rank end-to-end performance.
+## Performance and Correctness Evidence
 
-## Recommended Nsight Follow-up
+Both checked-in implementations were validated against all six ground-truth
+images using the project validator. The RF inputs and truth images are not
+included in this portfolio repository; the measurements used the local
+project datasets.
 
-The paired Case 01 profiles are current for the checked-in source. To expand
-the evidence:
+| Case | Base accuracy | Opt accuracy |
+|---|---:|---:|
+| 01 | 100% | 100% |
+| 02 | 99.9998% | 99.9992% |
+| 03 | 100% | 100% |
+| 04 | 99.9999% | 99.9985% |
+| 05 | 100% | 99.9999% |
+| 06 | 100% | 100% |
 
-1. Capture matched full-pipeline traces with Nsight Systems to measure
-   transfer and stream overlap.
-2. Use Nsight Compute on additional cases with scheduler, warp
-   state, memory workload, instruction, and occupancy sections.
-3. Compare kernel metrics separately from end-to-end wall-clock medians.
-4. Confirm whether source-line sampling is available before drawing
-   source-level conclusions.
+Every tested ablation variant was also accepted on all six cases.
 
-## Nsight Report Files
-
-- [ver1 baseline NCU report](./nsight/baseline_ver1_case01.ncu-repz)
-- [ver33 optimized NCU report](./nsight/optimized_ver33_case01.ncu-repz)
-
-## Data-Driven Next Optimization
-
-The paired profiles show differences in cache rates, occupancy, and scheduler
-behavior, but do not by themselves identify a single remaining bottleneck.
-The historical tests also found that warp-level RF reuse and corrected
-shared-distance tiling did not outperform the mainline. Any new approach
-should be tested against the complete six-case workload.
+Both builds used `-lineinfo`, but the Nsight Compute Source page reports
+SASS-level instructions; C++ source-line correlation has not been verified.
+Matched Nsight Systems traces for Case 01 are included above. They profile
+the CUDA activity for the beamforming workload; they do not establish which
+individual source-level optimization accounts for the remaining Opt speedup.

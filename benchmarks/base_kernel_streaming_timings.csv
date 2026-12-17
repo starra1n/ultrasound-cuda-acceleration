@@ -1,0 +1,181 @@
+case,round,variant,streams,threads_per_block,fast_math,boundary_split,beamforming_seconds
+01,1,Base + 8 streams,8,256,false,false,1.179060
+01,1,Opt current,8,1024,true,true,0.999154
+01,1,Base + 1 stream,1,256,false,false,2.102120
+01,1,Base + 4 streams,4,256,false,false,1.211640
+01,1,Base + 12 streams,12,256,false,false,1.164800
+01,1,Base sequential,sequential,256,false,false,2.081310
+01,2,Base + 12 streams,12,256,false,false,1.168250
+01,2,Base sequential,sequential,256,false,false,2.075400
+01,2,Opt current,8,1024,true,true,1.079900
+01,2,Base + 1 stream,1,256,false,false,2.188300
+01,2,Base + 8 streams,8,256,false,false,1.244190
+01,2,Base + 4 streams,4,256,false,false,1.279090
+01,3,Base + 8 streams,8,256,false,false,1.201240
+01,3,Opt current,8,1024,true,true,1.026070
+01,3,Base + 1 stream,1,256,false,false,2.141490
+01,3,Base + 12 streams,12,256,false,false,1.196440
+01,3,Base sequential,sequential,256,false,false,2.160460
+01,3,Base + 4 streams,4,256,false,false,1.268740
+01,4,Base + 1 stream,1,256,false,false,2.053070
+01,4,Base sequential,sequential,256,false,false,2.267590
+01,4,Opt current,8,1024,true,true,1.031440
+01,4,Base + 4 streams,4,256,false,false,1.266670
+01,4,Base + 12 streams,12,256,false,false,1.260510
+01,4,Base + 8 streams,8,256,false,false,1.227450
+01,5,Base + 4 streams,4,256,false,false,1.310540
+01,5,Base + 12 streams,12,256,false,false,1.216320
+01,5,Base + 1 stream,1,256,false,false,2.128480
+01,5,Base + 8 streams,8,256,false,false,1.216400
+01,5,Base sequential,sequential,256,false,false,2.092990
+01,5,Opt current,8,1024,true,true,1.014220
+02,1,Opt current,8,1024,true,true,0.985844
+02,1,Base + 8 streams,8,256,false,false,1.219360
+02,1,Base sequential,sequential,256,false,false,2.097760
+02,1,Base + 12 streams,12,256,false,false,1.168830
+02,1,Base + 1 stream,1,256,false,false,2.025250
+02,1,Base + 4 streams,4,256,false,false,1.355480
+02,2,Base + 8 streams,8,256,false,false,1.226390
+02,2,Base + 4 streams,4,256,false,false,1.265230
+02,2,Opt current,8,1024,true,true,1.024680
+02,2,Base + 1 stream,1,256,false,false,2.220290
+02,2,Base sequential,sequential,256,false,false,2.232000
+02,2,Base + 12 streams,12,256,false,false,1.226510
+02,3,Opt current,8,1024,true,true,1.053680
+02,3,Base + 12 streams,12,256,false,false,1.231160
+02,3,Base + 4 streams,4,256,false,false,1.354890
+02,3,Base sequential,sequential,256,false,false,2.177790
+02,3,Base + 1 stream,1,256,false,false,2.176750
+02,3,Base + 8 streams,8,256,false,false,1.343480
+02,4,Base + 4 streams,4,256,false,false,1.355640
+02,4,Base + 1 stream,1,256,false,false,2.137290
+02,4,Base + 12 streams,12,256,false,false,1.234140
+02,4,Opt current,8,1024,true,true,1.036260
+02,4,Base sequential,sequential,256,false,false,2.147710
+02,4,Base + 8 streams,8,256,false,false,1.224700
+02,5,Opt current,8,1024,true,true,1.014080
+02,5,Base + 4 streams,4,256,false,false,1.329390
+02,5,Base + 1 stream,1,256,false,false,2.101240
+02,5,Base sequential,sequential,256,false,false,2.106870
+02,5,Base + 8 streams,8,256,false,false,1.188070
+02,5,Base + 12 streams,12,256,false,false,1.161200
+03,1,Base + 4 streams,4,256,false,false,1.246560
+03,1,Base + 12 streams,12,256,false,false,1.151380
+03,1,Base + 1 stream,1,256,false,false,2.061120
+03,1,Base sequential,sequential,256,false,false,2.056290
+03,1,Opt current,8,1024,true,true,1.011130
+03,1,Base + 8 streams,8,256,false,false,1.149080
+03,2,Base sequential,sequential,256,false,false,2.041710
+03,2,Base + 1 stream,1,256,false,false,2.009500
+03,2,Opt current,8,1024,true,true,0.958656
+03,2,Base + 12 streams,12,256,false,false,1.157640
+03,2,Base + 4 streams,4,256,false,false,1.229410
+03,2,Base + 8 streams,8,256,false,false,1.147600
+03,3,Base + 12 streams,12,256,false,false,1.135510
+03,3,Base sequential,sequential,256,false,false,2.056410
+03,3,Base + 1 stream,1,256,false,false,2.024570
+03,3,Base + 4 streams,4,256,false,false,1.253050
+03,3,Base + 8 streams,8,256,false,false,1.188210
+03,3,Opt current,8,1024,true,true,1.012780
+03,4,Opt current,8,1024,true,true,0.980521
+03,4,Base + 4 streams,4,256,false,false,1.228130
+03,4,Base + 8 streams,8,256,false,false,1.149200
+03,4,Base + 1 stream,1,256,false,false,1.987510
+03,4,Base sequential,sequential,256,false,false,2.022360
+03,4,Base + 12 streams,12,256,false,false,1.170250
+03,5,Base + 8 streams,8,256,false,false,1.151190
+03,5,Base + 1 stream,1,256,false,false,2.012940
+03,5,Base + 4 streams,4,256,false,false,1.237870
+03,5,Base + 12 streams,12,256,false,false,1.146650
+03,5,Base sequential,sequential,256,false,false,2.050030
+03,5,Opt current,8,1024,true,true,0.987064
+04,1,Opt current,8,1024,true,true,0.332826
+04,1,Base + 4 streams,4,256,false,false,0.366470
+04,1,Base + 8 streams,8,256,false,false,0.368407
+04,1,Base + 12 streams,12,256,false,false,0.377976
+04,1,Base sequential,sequential,256,false,false,0.438448
+04,1,Base + 1 stream,1,256,false,false,0.438508
+04,2,Base + 12 streams,12,256,false,false,0.360716
+04,2,Base + 4 streams,4,256,false,false,0.362077
+04,2,Base + 1 stream,1,256,false,false,0.450070
+04,2,Base + 8 streams,8,256,false,false,0.358900
+04,2,Opt current,8,1024,true,true,0.348420
+04,2,Base sequential,sequential,256,false,false,0.468278
+04,3,Base + 12 streams,12,256,false,false,0.369903
+04,3,Base sequential,sequential,256,false,false,0.468089
+04,3,Base + 4 streams,4,256,false,false,0.366163
+04,3,Base + 1 stream,1,256,false,false,0.440998
+04,3,Base + 8 streams,8,256,false,false,0.414309
+04,3,Opt current,8,1024,true,true,0.374787
+04,4,Base sequential,sequential,256,false,false,0.513670
+04,4,Base + 1 stream,1,256,false,false,0.461441
+04,4,Base + 8 streams,8,256,false,false,0.358529
+04,4,Opt current,8,1024,true,true,0.334892
+04,4,Base + 4 streams,4,256,false,false,0.373704
+04,4,Base + 12 streams,12,256,false,false,0.369173
+04,5,Opt current,8,1024,true,true,0.361691
+04,5,Base + 4 streams,4,256,false,false,0.371820
+04,5,Base + 1 stream,1,256,false,false,0.436692
+04,5,Base + 12 streams,12,256,false,false,0.377927
+04,5,Base + 8 streams,8,256,false,false,0.380009
+04,5,Base sequential,sequential,256,false,false,0.463479
+05,1,Base + 1 stream,1,256,false,false,2.538500
+05,1,Base sequential,sequential,256,false,false,2.537520
+05,1,Base + 8 streams,8,256,false,false,2.052870
+05,1,Base + 12 streams,12,256,false,false,2.128640
+05,1,Opt current,8,1024,true,true,1.777660
+05,1,Base + 4 streams,4,256,false,false,2.149860
+05,2,Base + 12 streams,12,256,false,false,2.072760
+05,2,Opt current,8,1024,true,true,1.814930
+05,2,Base sequential,sequential,256,false,false,2.612330
+05,2,Base + 4 streams,4,256,false,false,2.123040
+05,2,Base + 1 stream,1,256,false,false,2.561440
+05,2,Base + 8 streams,8,256,false,false,2.124840
+05,3,Opt current,8,1024,true,true,1.765610
+05,3,Base + 8 streams,8,256,false,false,2.071560
+05,3,Base sequential,sequential,256,false,false,2.600610
+05,3,Base + 1 stream,1,256,false,false,2.600170
+05,3,Base + 4 streams,4,256,false,false,2.115180
+05,3,Base + 12 streams,12,256,false,false,2.098260
+05,4,Base + 8 streams,8,256,false,false,2.083320
+05,4,Base + 4 streams,4,256,false,false,2.139350
+05,4,Base + 1 stream,1,256,false,false,2.649360
+05,4,Base + 12 streams,12,256,false,false,2.086200
+05,4,Opt current,8,1024,true,true,1.809190
+05,4,Base sequential,sequential,256,false,false,2.617670
+05,5,Opt current,8,1024,true,true,1.767120
+05,5,Base + 4 streams,4,256,false,false,2.110710
+05,5,Base + 1 stream,1,256,false,false,2.558420
+05,5,Base + 8 streams,8,256,false,false,2.112920
+05,5,Base sequential,sequential,256,false,false,2.594570
+05,5,Base + 12 streams,12,256,false,false,2.097640
+06,1,Base + 4 streams,4,256,false,false,0.720800
+06,1,Base + 8 streams,8,256,false,false,0.663282
+06,1,Base sequential,sequential,256,false,false,1.157630
+06,1,Base + 1 stream,1,256,false,false,1.162940
+06,1,Base + 12 streams,12,256,false,false,0.656808
+06,1,Opt current,8,1024,true,true,0.588715
+06,2,Base + 12 streams,12,256,false,false,0.671527
+06,2,Base + 4 streams,4,256,false,false,0.731019
+06,2,Base + 1 stream,1,256,false,false,1.133560
+06,2,Opt current,8,1024,true,true,0.589122
+06,2,Base sequential,sequential,256,false,false,1.249900
+06,2,Base + 8 streams,8,256,false,false,0.655599
+06,3,Base sequential,sequential,256,false,false,1.162840
+06,3,Base + 4 streams,4,256,false,false,0.720980
+06,3,Opt current,8,1024,true,true,0.593711
+06,3,Base + 8 streams,8,256,false,false,0.654031
+06,3,Base + 12 streams,12,256,false,false,0.776676
+06,3,Base + 1 stream,1,256,false,false,1.159370
+06,4,Opt current,8,1024,true,true,0.581416
+06,4,Base sequential,sequential,256,false,false,1.343520
+06,4,Base + 12 streams,12,256,false,false,0.671184
+06,4,Base + 8 streams,8,256,false,false,0.720646
+06,4,Base + 1 stream,1,256,false,false,1.176660
+06,4,Base + 4 streams,4,256,false,false,1.111020
+06,5,Base + 8 streams,8,256,false,false,0.674485
+06,5,Base + 4 streams,4,256,false,false,0.704209
+06,5,Opt current,8,1024,true,true,0.592860
+06,5,Base + 1 stream,1,256,false,false,1.165530
+06,5,Base sequential,sequential,256,false,false,1.194770
+06,5,Base + 12 streams,12,256,false,false,0.677334

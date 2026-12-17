@@ -1,0 +1,241 @@
+case,round,variant,streams,threads_per_block,fast_math,boundary_split,beamforming_seconds
+01,1,Opt: no boundary split,8,1024,true,false,1.261690
+01,1,"Opt: 8 streams, 768 threads",8,768,true,true,1.064640
+01,1,Opt: no fast math,8,1024,false,true,1.149820
+01,1,Base,sequential,256,false,false,2.259640
+01,1,Opt: 4 streams,4,1024,true,true,1.076620
+01,1,Opt: 1 stream,1,1024,true,true,2.551050
+01,1,Opt: 12 streams,12,1024,true,true,1.029600
+01,1,Opt: current,8,1024,true,true,1.058110
+01,2,Opt: 12 streams,12,1024,true,true,1.044400
+01,2,Opt: current,8,1024,true,true,1.085000
+01,2,Opt: 4 streams,4,1024,true,true,1.066910
+01,2,Opt: no boundary split,8,1024,true,false,1.031820
+01,2,Opt: no fast math,8,1024,false,true,1.028730
+01,2,Base,sequential,256,false,false,2.097550
+01,2,"Opt: 8 streams, 768 threads",8,768,true,true,1.055910
+01,2,Opt: 1 stream,1,1024,true,true,2.611390
+01,3,Opt: current,8,1024,true,true,1.047760
+01,3,Base,sequential,256,false,false,2.274590
+01,3,Opt: no boundary split,8,1024,true,false,1.113580
+01,3,Opt: 1 stream,1,1024,true,true,2.647440
+01,3,"Opt: 8 streams, 768 threads",8,768,true,true,1.056540
+01,3,Opt: 12 streams,12,1024,true,true,1.011480
+01,3,Opt: 4 streams,4,1024,true,true,1.032040
+01,3,Opt: no fast math,8,1024,false,true,1.026040
+02,1,Opt: 1 stream,1,1024,true,true,2.542450
+02,1,Opt: 12 streams,12,1024,true,true,1.078510
+02,1,Opt: no fast math,8,1024,false,true,1.065530
+02,1,Base,sequential,256,false,false,2.212790
+02,1,"Opt: 8 streams, 768 threads",8,768,true,true,1.081550
+02,1,Opt: 4 streams,4,1024,true,true,1.044220
+02,1,Opt: no boundary split,8,1024,true,false,1.038190
+02,1,Opt: current,8,1024,true,true,1.049050
+02,2,Opt: no boundary split,8,1024,true,false,1.081520
+02,2,Opt: no fast math,8,1024,false,true,1.055210
+02,2,"Opt: 8 streams, 768 threads",8,768,true,true,1.003940
+02,2,Base,sequential,256,false,false,2.080510
+02,2,Opt: 12 streams,12,1024,true,true,1.014470
+02,2,Opt: 1 stream,1,1024,true,true,2.466110
+02,2,Opt: current,8,1024,true,true,0.980148
+02,2,Opt: 4 streams,4,1024,true,true,1.176910
+02,3,"Opt: 8 streams, 768 threads",8,768,true,true,0.990814
+02,3,Opt: 12 streams,12,1024,true,true,1.018720
+02,3,Opt: 1 stream,1,1024,true,true,2.476910
+02,3,Opt: no boundary split,8,1024,true,false,1.014200
+02,3,Opt: current,8,1024,true,true,1.005640
+02,3,Opt: 4 streams,4,1024,true,true,1.137220
+02,3,Opt: no fast math,8,1024,false,true,1.020940
+02,3,Base,sequential,256,false,false,2.122500
+03,1,Opt: 12 streams,12,1024,true,true,1.012430
+03,1,Opt: current,8,1024,true,true,1.038570
+03,1,"Opt: 8 streams, 768 threads",8,768,true,true,1.046570
+03,1,Opt: 1 stream,1,1024,true,true,2.364300
+03,1,Opt: no fast math,8,1024,false,true,0.975662
+03,1,Opt: 4 streams,4,1024,true,true,0.987349
+03,1,Base,sequential,256,false,false,1.997960
+03,1,Opt: no boundary split,8,1024,true,false,1.008410
+03,2,Opt: current,8,1024,true,true,0.992066
+03,2,Opt: no fast math,8,1024,false,true,0.969782
+03,2,Opt: 1 stream,1,1024,true,true,2.453300
+03,2,Opt: 12 streams,12,1024,true,true,1.009280
+03,2,"Opt: 8 streams, 768 threads",8,768,true,true,0.987519
+03,2,Opt: no boundary split,8,1024,true,false,1.003460
+03,2,Opt: 4 streams,4,1024,true,true,1.021440
+03,2,Base,sequential,256,false,false,2.052750
+03,3,Base,sequential,256,false,false,2.058120
+03,3,Opt: no boundary split,8,1024,true,false,1.006990
+03,3,"Opt: 8 streams, 768 threads",8,768,true,true,0.982849
+03,3,Opt: 12 streams,12,1024,true,true,0.964565
+03,3,Opt: 1 stream,1,1024,true,true,2.417180
+03,3,Opt: 4 streams,4,1024,true,true,0.961393
+03,3,Opt: current,8,1024,true,true,0.959434
+03,3,Opt: no fast math,8,1024,false,true,0.938490
+04,1,Opt: no boundary split,8,1024,true,false,0.349366
+04,1,Opt: 12 streams,12,1024,true,true,0.325223
+04,1,"Opt: 8 streams, 768 threads",8,768,true,true,0.376880
+04,1,Base,sequential,256,false,false,0.476784
+04,1,Opt: current,8,1024,true,true,0.349991
+04,1,Opt: 4 streams,4,1024,true,true,0.333350
+04,1,Opt: 1 stream,1,1024,true,true,0.451054
+04,1,Opt: no fast math,8,1024,false,true,0.333129
+04,2,Opt: 4 streams,4,1024,true,true,0.325738
+04,2,Opt: current,8,1024,true,true,0.342182
+04,2,Opt: 1 stream,1,1024,true,true,0.467893
+04,2,Opt: no fast math,8,1024,false,true,0.342031
+04,2,Base,sequential,256,false,false,0.489618
+04,2,Opt: no boundary split,8,1024,true,false,0.348546
+04,2,"Opt: 8 streams, 768 threads",8,768,true,true,0.345483
+04,2,Opt: 12 streams,12,1024,true,true,0.343692
+04,3,Opt: current,8,1024,true,true,0.343267
+04,3,Opt: no fast math,8,1024,false,true,0.343391
+04,3,Opt: 1 stream,1,1024,true,true,0.444885
+04,3,"Opt: 8 streams, 768 threads",8,768,true,true,0.324970
+04,3,Opt: no boundary split,8,1024,true,false,0.353020
+04,3,Opt: 12 streams,12,1024,true,true,0.362375
+04,3,Base,sequential,256,false,false,0.488853
+04,3,Opt: 4 streams,4,1024,true,true,0.373176
+05,1,Opt: no boundary split,8,1024,true,false,1.920360
+05,1,Opt: 1 stream,1,1024,true,true,2.656130
+05,1,Opt: current,8,1024,true,true,1.768420
+05,1,Opt: 4 streams,4,1024,true,true,1.792080
+05,1,"Opt: 8 streams, 768 threads",8,768,true,true,1.778580
+05,1,Opt: 12 streams,12,1024,true,true,1.810930
+05,1,Opt: no fast math,8,1024,false,true,1.812370
+05,1,Base,sequential,256,false,false,2.644250
+05,2,Base,sequential,256,false,false,2.727130
+05,2,Opt: 4 streams,4,1024,true,true,1.907180
+05,2,"Opt: 8 streams, 768 threads",8,768,true,true,1.890670
+05,2,Opt: 1 stream,1,1024,true,true,2.594060
+05,2,Opt: no fast math,8,1024,false,true,1.944230
+05,2,Opt: 12 streams,12,1024,true,true,1.854440
+05,2,Opt: current,8,1024,true,true,1.811200
+05,2,Opt: no boundary split,8,1024,true,false,1.895140
+05,3,Base,sequential,256,false,false,2.675110
+05,3,Opt: 1 stream,1,1024,true,true,2.775800
+05,3,Opt: no fast math,8,1024,false,true,1.934640
+05,3,Opt: 12 streams,12,1024,true,true,1.878490
+05,3,"Opt: 8 streams, 768 threads",8,768,true,true,1.812950
+05,3,Opt: no boundary split,8,1024,true,false,1.816780
+05,3,Opt: 4 streams,4,1024,true,true,1.766800
+05,3,Opt: current,8,1024,true,true,1.847310
+06,1,Opt: 1 stream,1,1024,true,true,1.443020
+06,1,Base,sequential,256,false,false,1.200550
+06,1,Opt: 4 streams,4,1024,true,true,0.612949
+06,1,Opt: current,8,1024,true,true,0.683500
+06,1,Opt: no fast math,8,1024,false,true,0.642493
+06,1,Opt: no boundary split,8,1024,true,false,0.635827
+06,1,"Opt: 8 streams, 768 threads",8,768,true,true,0.639185
+06,1,Opt: 12 streams,12,1024,true,true,0.575685
+06,2,Opt: current,8,1024,true,true,0.620463
+06,2,Opt: 4 streams,4,1024,true,true,0.652165
+06,2,"Opt: 8 streams, 768 threads",8,768,true,true,0.639142
+06,2,Opt: 1 stream,1,1024,true,true,1.430520
+06,2,Opt: no boundary split,8,1024,true,false,0.629394
+06,2,Opt: no fast math,8,1024,false,true,0.624455
+06,2,Base,sequential,256,false,false,1.223780
+06,2,Opt: 12 streams,12,1024,true,true,0.623835
+06,3,Opt: 4 streams,4,1024,true,true,0.641995
+06,3,Opt: 1 stream,1,1024,true,true,1.344130
+06,3,Opt: current,8,1024,true,true,0.590010
+06,3,Opt: no fast math,8,1024,false,true,0.585575
+06,3,"Opt: 8 streams, 768 threads",8,768,true,true,0.597617
+06,3,Base,sequential,256,false,false,1.167140
+06,3,Opt: no boundary split,8,1024,true,false,0.579338
+06,3,Opt: 12 streams,12,1024,true,true,0.592174
+01,4,Opt: no boundary split,8,1024,true,false,1.070260
+01,4,Opt: 1 stream,1,1024,true,true,2.463680
+01,4,Opt: 4 streams,4,1024,true,true,0.988823
+01,4,Opt: current,8,1024,true,true,0.997452
+01,4,Opt: 12 streams,12,1024,true,true,1.068580
+01,4,"Opt: 8 streams, 768 threads",8,768,true,true,1.016610
+01,4,Base,sequential,256,false,false,2.273540
+01,4,Opt: no fast math,8,1024,false,true,1.000320
+01,5,Opt: 12 streams,12,1024,true,true,1.015690
+01,5,Opt: current,8,1024,true,true,0.999301
+01,5,Opt: no fast math,8,1024,false,true,1.036480
+01,5,Opt: 1 stream,1,1024,true,true,2.462200
+01,5,Opt: no boundary split,8,1024,true,false,1.015550
+01,5,Base,sequential,256,false,false,2.137190
+01,5,Opt: 4 streams,4,1024,true,true,1.034630
+01,5,"Opt: 8 streams, 768 threads",8,768,true,true,1.024990
+02,4,Opt: no fast math,8,1024,false,true,1.034800
+02,4,Opt: 4 streams,4,1024,true,true,1.104710
+02,4,Opt: no boundary split,8,1024,true,false,1.030980
+02,4,Base,sequential,256,false,false,2.080990
+02,4,"Opt: 8 streams, 768 threads",8,768,true,true,0.964544
+02,4,Opt: 1 stream,1,1024,true,true,2.446950
+02,4,Opt: current,8,1024,true,true,0.979898
+02,4,Opt: 12 streams,12,1024,true,true,1.011590
+02,5,Opt: current,8,1024,true,true,1.028030
+02,5,Opt: 4 streams,4,1024,true,true,1.076610
+02,5,Opt: 12 streams,12,1024,true,true,1.023350
+02,5,"Opt: 8 streams, 768 threads",8,768,true,true,0.999044
+02,5,Opt: no boundary split,8,1024,true,false,1.027660
+02,5,Opt: 1 stream,1,1024,true,true,2.475180
+02,5,Opt: no fast math,8,1024,false,true,0.996411
+02,5,Base,sequential,256,false,false,2.156650
+03,4,Opt: current,8,1024,true,true,0.981829
+03,4,Opt: 4 streams,4,1024,true,true,1.048540
+03,4,Opt: 12 streams,12,1024,true,true,0.974152
+03,4,Opt: no fast math,8,1024,false,true,0.969105
+03,4,Opt: 1 stream,1,1024,true,true,2.367720
+03,4,"Opt: 8 streams, 768 threads",8,768,true,true,0.970965
+03,4,Opt: no boundary split,8,1024,true,false,1.064010
+03,4,Base,sequential,256,false,false,2.066690
+03,5,"Opt: 8 streams, 768 threads",8,768,true,true,1.005400
+03,5,Opt: no fast math,8,1024,false,true,1.002900
+03,5,Opt: 4 streams,4,1024,true,true,0.973147
+03,5,Opt: 12 streams,12,1024,true,true,0.965136
+03,5,Opt: 1 stream,1,1024,true,true,2.413630
+03,5,Base,sequential,256,false,false,2.154190
+03,5,Opt: current,8,1024,true,true,0.951025
+03,5,Opt: no boundary split,8,1024,true,false,0.966480
+04,4,Opt: 1 stream,1,1024,true,true,0.434980
+04,4,Opt: 4 streams,4,1024,true,true,0.333720
+04,4,Base,sequential,256,false,false,0.438452
+04,4,Opt: current,8,1024,true,true,0.358144
+04,4,Opt: no fast math,8,1024,false,true,0.333644
+04,4,"Opt: 8 streams, 768 threads",8,768,true,true,0.353861
+04,4,Opt: 12 streams,12,1024,true,true,0.354205
+04,4,Opt: no boundary split,8,1024,true,false,0.332700
+04,5,"Opt: 8 streams, 768 threads",8,768,true,true,0.337903
+04,5,Opt: no fast math,8,1024,false,true,0.330206
+04,5,Opt: no boundary split,8,1024,true,false,0.345941
+04,5,Opt: 4 streams,4,1024,true,true,0.328171
+04,5,Opt: 1 stream,1,1024,true,true,0.481863
+04,5,Opt: 12 streams,12,1024,true,true,0.396483
+04,5,Opt: current,8,1024,true,true,0.379388
+04,5,Base,sequential,256,false,false,0.439240
+05,4,Opt: no fast math,8,1024,false,true,1.741850
+05,4,Opt: 1 stream,1,1024,true,true,2.585490
+05,4,Opt: no boundary split,8,1024,true,false,1.831880
+05,4,Opt: 4 streams,4,1024,true,true,1.748460
+05,4,Opt: 12 streams,12,1024,true,true,1.700590
+05,4,"Opt: 8 streams, 768 threads",8,768,true,true,1.766220
+05,4,Base,sequential,256,false,false,2.566330
+05,4,Opt: current,8,1024,true,true,1.715220
+05,5,"Opt: 8 streams, 768 threads",8,768,true,true,1.783640
+05,5,Opt: 12 streams,12,1024,true,true,1.749200
+05,5,Opt: current,8,1024,true,true,1.743040
+05,5,Opt: no fast math,8,1024,false,true,1.745640
+05,5,Opt: 1 stream,1,1024,true,true,2.576490
+05,5,Opt: no boundary split,8,1024,true,false,1.779270
+05,5,Opt: 4 streams,4,1024,true,true,1.734790
+05,5,Base,sequential,256,false,false,2.548450
+06,4,Opt: 4 streams,4,1024,true,true,0.632410
+06,4,Opt: 1 stream,1,1024,true,true,1.357840
+06,4,Opt: current,8,1024,true,true,0.712190
+06,4,Opt: no fast math,8,1024,false,true,0.588813
+06,4,Base,sequential,256,false,false,1.147410
+06,4,"Opt: 8 streams, 768 threads",8,768,true,true,0.578619
+06,4,Opt: no boundary split,8,1024,true,false,0.585673
+06,4,Opt: 12 streams,12,1024,true,true,0.596126
+06,5,Base,sequential,256,false,false,1.162040
+06,5,Opt: 4 streams,4,1024,true,true,0.575919
+06,5,Opt: 12 streams,12,1024,true,true,0.564913
+06,5,Opt: current,8,1024,true,true,0.593033
+06,5,Opt: no fast math,8,1024,false,true,0.602048
+06,5,Opt: 1 stream,1,1024,true,true,1.353930
+06,5,Opt: no boundary split,8,1024,true,false,0.592514
+06,5,"Opt: 8 streams, 768 threads",8,768,true,true,0.587441

@@ -6,7 +6,8 @@ CUDA implementation of an ultrasound RF beamforming and image reconstruction pip
 
 - Accelerates beamforming with CUDA streams and a 1024-thread default block.
 - Applies shared-memory channel-position caching, TX-distance caching, unrolled 9-tap interpolation, explicit FMA, and RF row-address hoisting.
-- Compares the original GPU baseline with the optimized implementation across six test cases.
+- Measures the checked-in Base and Opt implementations across all six test cases.
+- Includes a controlled ablation of stream count, block size, interpolation boundary splitting, and fast-math settings.
 - Includes matched Nsight Compute profiles for the original baseline and current optimized build.
 
 ## Repository layout
@@ -15,7 +16,7 @@ CUDA implementation of an ultrasound RF beamforming and image reconstruction pip
 src/
   baseline/       Original GPU baseline
   optimized/      Optimized CUDA implementation
-benchmarks/       Archived timing and validation results
+benchmarks/       Five-run timing and ablation results
 docs/             Optimization and profiling reports
 scripts/          Optional RF test-data download helper
 ```
@@ -64,53 +65,71 @@ make -C src/optimized check CASE=01 OUT=image01.png
 The same commands work for Cases 02-06 when their input and truth files are
 available. The baseline uses the same Make targets under `src/baseline/`.
 
-## Archived benchmark results
+## Current benchmark results
 
-The table below is the archived five-run, interleaved comparison of ver1
-against the ver4 implementation before the ver33 sample-mapping change. The
-checked-in optimized source includes that later ver33 change, so these numbers
-are historical results, not a benchmark of the exact source snapshot in this
-repository. See [`benchmarks/case_results.csv`](benchmarks/case_results.csv)
-and [`docs/OPTIMIZATION_REPORT.md`](docs/OPTIMIZATION_REPORT.md) for details.
+The table below compares the checked-in Base and Opt sources using five
+interleaved runs per case on an NVIDIA GeForce RTX 3070. Values are median
+beamforming-stage times; the geometric-mean speedup is 1.82x. See
+[`benchmarks/case_results.csv`](benchmarks/case_results.csv) for the per-case
+results and [`benchmarks/ablation_timings.csv`](benchmarks/ablation_timings.csv)
+for raw Opt ablations. The scheduling-only test that retains the Base kernel
+is in [`benchmarks/base_kernel_streaming_timings.csv`](benchmarks/base_kernel_streaming_timings.csv).
 
-| Case | ver1 median | ver4 (pre-ver33) median | Speedup |
+| Case | Base median | Opt median | Speedup |
 |---|---:|---:|---:|
-| 01 | 2.18590 s | 1.05240 s | 2.077x |
-| 02 | 2.11660 s | 1.02872 s | 2.058x |
-| 03 | 1.96349 s | 0.96856 s | 2.027x |
-| 04 | 0.44397 s | 0.33729 s | 1.316x |
-| 05 | 2.48593 s | 1.76486 s | 1.409x |
-| 06 | 1.12026 s | 0.59790 s | 1.874x |
+| 01 | 2.25964 s | 1.04776 s | 2.157x |
+| 02 | 2.12250 s | 1.00564 s | 2.111x |
+| 03 | 2.05812 s | 0.98183 s | 2.096x |
+| 04 | 0.47678 s | 0.34999 s | 1.362x |
+| 05 | 2.64425 s | 1.76842 s | 1.495x |
+| 06 | 1.16714 s | 0.62046 s | 1.881x |
 
-These are beamforming timings from an NVIDIA GeForce RTX 3070 system. GPU
-timings depend on hardware, driver, and system load.
+These are beamforming-stage timings, not full reconstruction-pipeline
+timings. GPU results depend on hardware, driver, and system load.
+
+The scheduling-only test kept the Base kernel unchanged: 8 streams achieved a
+1.58x geometric-mean speedup, but current Opt was still 1.15x faster
+(geometric mean) than Base with 8 streams. In the separate Opt ablation,
+reducing Opt to one CUDA stream more than doubled the summed six-case median
+time. Four, eight, and twelve streams were close in aggregate but varied by
+case. Removing `-use_fast_math` or changing the block size from 1024 to 768
+made no measurable aggregate difference in that screen; removing the
+interpolation boundary split was about 1.9% slower. A controlled Case 01
+comparison found that changing Base + 8 streams from 256 to 1024 threads per
+block reduced the median stage time by about 4%, while Opt at the same block
+size remained about 13% faster. Matched Nsight Systems traces show that the
+advantage is not due to Opt having more streams or more kernel overlap. See
+the optimization report for trace details, raw timings, and limitations.
 
 ## Accuracy and verification
 
-The original project recorded the following truth-validation accuracy for the
-optimized implementation. Those results were not rerun from this repository
-because the input and truth datasets are not included.
+The current Base and Opt outputs were validated against all six truth images
+using the project validator. RF inputs and truth images are not committed to
+this repository; they were available locally for this benchmark.
 
-| Case | Recorded accuracy |
-|---|---:|
-| 01 | 100% |
-| 02 | 99.9991% |
-| 03 | 100% |
-| 04 | 99.9952% |
-| 05 | 100% |
-| 06 | 100% |
+| Case | Base accuracy | Opt accuracy |
+|---|---:|---:|
+| 01 | 100% | 100% |
+| 02 | 99.9998% | 99.9992% |
+| 03 | 100% | 100% |
+| 04 | 99.9999% | 99.9985% |
+| 05 | 100% | 99.9999% |
+| 06 | 100% | 100% |
 
-`-use_fast_math` can change floating-point beam data; the recorded PNG outputs
-passed the project validator. Both baseline and optimized targets were
-successfully built with CUDA Toolkit 12.0 and GNU Make in the environment used
-to prepare this repository. Runtime validation requires the omitted datasets.
+Every tested ablation variant was also accepted on all six cases.
+`-use_fast_math` can change floating-point beam data. Both targets built with
+GNU Make and CUDA Toolkit 12.0 in the benchmark environment.
 
 ## Nsight reports
 
-Matched Nsight Compute profiles for the original ver1 baseline and the
-checked-in ver33 optimized source are in [`docs/nsight/`](docs/nsight/). Both
-profiles use Case 01 and the same NCU sections. No Nsight Systems trace is
-included.
+Matched Nsight Compute profiles for Base and the checked-in Opt source are in
+[`docs/nsight/`](docs/nsight/). Both profiles use Case 01 and the same NCU
+sections. NCU reports one kernel launch, so its per-kernel duration does not
+include the multi-beam stream overlap reflected in the stage-level benchmark.
+Matched Nsight Systems traces for Base + 8 streams at 256 and 1024 threads
+per block, and Opt at 1024 threads, are also in [`docs/nsight/`](docs/nsight/).
+They show that Opt does not win by overlapping more kernels; the controlled
+stage timings and trace interpretation are in the optimization report.
 
 ## License
 
