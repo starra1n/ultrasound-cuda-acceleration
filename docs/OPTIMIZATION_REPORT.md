@@ -190,86 +190,101 @@ The remaining gains are likely to require changes to work partitioning or memory
 
 ## Nsight Systems
 
-The only available Systems trace was captured for an intermediate ver3 build,
-so it is not included in this baseline-versus-best profile set. A fresh trace
-of the checked-in source is needed for current stream-overlap analysis.
+No Nsight Systems trace is included in this baseline-versus-optimized profile
+set. A matched trace for both builds would be needed to compare stream overlap.
 
 ## Nsight Compute: Original ver1 Baseline
 
-The original GPU baseline profile is:
+The freshly collected original GPU baseline profile is:
 
-- [ver1 Case 01 stall report](./nsight/ver1_case01_stalls.ncu-repz)
+- [ver1 Case 01 profile](./nsight/baseline_ver1_case01.ncu-repz)
 
 Representative launch:
 
 - Block size: 256
 - Grid: 64 blocks
 - Registers/thread: 38 (40 allocated)
-- Kernel duration: 10.26 ms
+- Kernel duration: 10.25 ms
+- Memory throughput: 39.73%
+- DRAM throughput: 4.12%
+- L1/TEX hit rate: 96.81%
+- L2 hit rate: 30.74%
 - Warp cycles per issued instruction: 7.53
 - Active warps per scheduler: 2.74
 - Eligible warps per scheduler: 0.48
 
-The report attributes about 47.7% of the average issue gap to L1TEX
-scoreboard stalls. Stall samples identify where a warp waits, not necessarily
-the instruction that produced the awaited data.
+Achieved occupancy was 22.81%.
 
-## Nsight Compute: Best Available Optimized Build
+## Nsight Compute: Current Optimized Build
 
-The best available optimized profile is from the historical ver4 build:
+The optimized profile was collected from the checked-in ver33 source:
 
-- [ver4 Case 01 NCU report](./nsight/ver4_case01_full.ncu-repz)
+- [Optimized ver33 Case 01 profile](./nsight/optimized_ver33_case01.ncu-repz)
 
 Representative launch:
 
 - Block size: 1024
 - Grid: 16 blocks
 - Registers/thread: 40
-- Kernel duration: 13.99 ms
-- Memory throughput: 32.15%
-- Memory workload throughput: 15.38 Gbyte/s
-- L1/TEX hit rate: 96.78%
-- L2 hit rate: 26.47%
-- Warp cycles per issued instruction: 14.73
-- Achieved occupancy: 65.92%
+- Kernel duration: 12.33 ms
+- Memory throughput: 32.90%
+- DRAM throughput: 3.85%
+- L1/TEX hit rate: 96.72%
+- L2 hit rate: 26.68%
+- Warp cycles per issued instruction: 19.13
+- Active warps per scheduler: 7.91
+- Eligible warps per scheduler: 1.08
+- Achieved occupancy: 65.87%
 
-The ver4 profile predates the ver33 sample-mapping change and does not
-represent the exact optimized source currently checked in.
+Both reports were collected on the same RTX 3070 with CUDA line information,
+the same eight NCU sections, and the same Case 01 input. NCU used 18 replay
+passes for each profile. The builds retain their intended settings: 256
+threads/block for ver1, and 1024 threads/block plus `-use_fast_math` for
+ver33. The sections are `SpeedOfLight`, `MemoryWorkloadAnalysis`,
+`LaunchStats`, `Occupancy`, `SchedulerStats`, `WarpStateStats`,
+`InstructionStats`, and `SourceCounters`.
 
-| Metric | ver1 baseline | ver4 optimized profile |
+Both builds used `-lineinfo`, but the NCU Source page currently reports
+SASS-level instructions; C++ source-line correlation has not been verified.
+
+| Metric | ver1 baseline | ver33 optimized |
 |---|---:|---:|
 | Block size | 256 | 1024 |
 | Grid size | 64 | 16 |
 | Registers/thread | 38 (40 allocated) | 40 |
-| Kernel duration | 10.26 ms | 13.99 ms |
-| Warp cycles/instruction | 7.53 | 14.73 |
-| Eligible warps/scheduler | 0.48 | 1.38 |
+| Kernel duration | 10.25 ms | 12.33 ms |
+| Memory throughput | 39.73% | 32.90% |
+| DRAM throughput | 4.12% | 3.85% |
+| L1/TEX hit rate | 96.81% | 96.72% |
+| L2 hit rate | 30.74% | 26.68% |
+| Warp cycles/instruction | 7.53 | 19.13 |
+| Achieved occupancy | 22.81% | 65.87% |
 
 These are single-kernel Nsight measurements, not end-to-end benchmark
-results. The profiler adds overhead, and the launch configurations differ;
-use the five-run interleaved timing table above for performance claims.
+results. The profiler adds overhead, and the launch configurations differ.
+Do not use these durations as speedup claims; the five-run interleaved
+benchmark above is a separate historical ver4 measurement.
 
 ## Nsight Interpretation
 
-The optimized profile indicates the following for its historical ver4
-kernel:
+The optimized profile indicates the following for the current ver33 kernel:
 
-1. Memory does not appear to be DRAM-bandwidth saturated.
-2. Its L1/TEX hit rate is high at about 96.8%.
-3. Memory latency and instruction scheduling remain relevant; high cache hit
-   rate does not by itself establish the cause of all stalls.
-4. The measured achieved occupancy is about 65.92%.
+1. DRAM throughput is low in this sampled launch; this does not imply the
+   kernel has no memory-latency stalls.
+2. The L1/TEX hit rate is high at about 96.7%.
+3. Achieved occupancy is about 65.9%, with about 1.08 eligible warps per
+   scheduler on average.
+4. Warp cycles per issued instruction are higher than in the baseline
+   profile; that counter alone does not rank end-to-end performance.
 
 ## Recommended Nsight Follow-up
 
-The archived optimized profiles predate the ver33-inclusive source in this
-repository. To update the comparison, profile the checked-in baseline and
-optimized versions with identical inputs and launch configuration:
+The paired Case 01 profiles are current for the checked-in source. To expand
+the evidence:
 
-1. Capture the full pipeline with Nsight Systems to measure transfer and
-   stream overlap.
-2. Use Nsight Compute on representative baseline and optimized beam kernels
-   with scheduler, warp
+1. Capture matched full-pipeline traces with Nsight Systems to measure
+   transfer and stream overlap.
+2. Use Nsight Compute on additional cases with scheduler, warp
    state, memory workload, instruction, and occupancy sections.
 3. Compare kernel metrics separately from end-to-end wall-clock medians.
 4. Confirm whether source-line sampling is available before drawing
@@ -277,50 +292,13 @@ optimized versions with identical inputs and launch configuration:
 
 ## Nsight Report Files
 
-- [ver1 baseline NCU report](./nsight/ver1_case01_stalls.ncu-repz)
-- [ver4 NCU report](./nsight/ver4_case01_full.ncu-repz)
-- [Source stall-sampling NCU report](./nsight/ver4_case01_stall_sampling.ncu-repz)
-- [Line-info source-sampling NCU report](./nsight/ver4_case01_lineinfo.ncu-repz)
-
-## Latest Stall-Sampling Findings
-
-The archived source stall-sampling profile collected `smsp__pcsamp_sample_count` for one representative beam kernel launch.
-
-The scheduler found:
-
-- Each scheduler issues an instruction every 1.9 cycles.
-- An average of 7.92 active warps are available per scheduler.
-- Only 1.38 warps are eligible to issue per cycle.
-- This leaves 46.24% of issue-slot capacity unused according to Nsight.
-- Warp cycles per issued instruction remain 14.73.
-- Achieved occupancy is 65.92%.
-
-The source counter table showed that the central loop has large sample counts on:
-
-- Shared-memory loads for `sxchan`
-- Floating-point FMA instructions
-- MUFU square-root instructions
-- Integer address/index calculation
-- RCP, multiplication, and sample-index conversion
-- RF/8-tap global-load instructions
-
-The most heavily sampled central-loop instruction groups included:
-
-| Instruction group | Example sample count |
-|---|---:|
-| Shared-memory loads | 2346 |
-| Floating-point FMA | 15222 |
-| RCP | 1377 |
-| FMUL | 1678 |
-| FMA/sample-index conversion | 1783 |
-| Integer-to-signed conversion/mapping | 4479 |
-| Global RF loads | 48 or fewer for individual representative loads |
-
-The source counter warning for barrier stall metrics remained:
-
-- `smsp__pcsamp_warps_issue_stalled_barrier_not_issued` was unavailable.
-- Nsight could therefore report stall categories and instruction sampling, but not every barrier stall category.
+- [ver1 baseline NCU report](./nsight/baseline_ver1_case01.ncu-repz)
+- [ver33 optimized NCU report](./nsight/optimized_ver33_case01.ncu-repz)
 
 ## Data-Driven Next Optimization
 
-The profiles do not establish that DRAM bandwidth is the limiting factor. The historical tests also found that warp-level RF reuse and corrected shared-distance tiling did not outperform the mainline. Any new approach should therefore be treated as a hypothesis and measured against the complete six-case workload; the profiling data alone does not justify another specific kernel redesign.
+The paired profiles show differences in cache rates, occupancy, and scheduler
+behavior, but do not by themselves identify a single remaining bottleneck.
+The historical tests also found that warp-level RF reuse and corrected
+shared-distance tiling did not outperform the mainline. Any new approach
+should be tested against the complete six-case workload.
