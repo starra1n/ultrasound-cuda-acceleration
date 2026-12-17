@@ -1,9 +1,12 @@
 *.o
 *.dat
+*.DAT
 *.png
 *.exe
 ultrasound
 validate
 __pycache__/
 .vscode/
+testcase/
+truth/
 result/

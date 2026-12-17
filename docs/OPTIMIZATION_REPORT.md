@@ -4,7 +4,7 @@
 
 This report summarizes the CUDA beamforming optimization work for the ultrasound image reconstruction pipeline. The main target was `beamform_baseline_kernel`, especially its TX/RX channel loops and 9-tap RF interpolation.
 
-The original baseline was `ver1`. The final mainline is the modified `ver4` implementation. The final mainline combines 8 CUDA streams, 1024 threads/block, shared channel positions, TX distance caching, direct 9-tap accumulation, interpolation boundary splitting, explicit FMA, and RF row-base hoisting.
+The original baseline was `ver1`. The optimized implementation is descended from `ver4` and includes the later `ver33` sample-mapping change. It combines 8 CUDA streams, a 1024-thread default block, shared channel positions, TX distance caching, direct 9-tap accumulation, interpolation boundary splitting, explicit FMA, RF row-base hoisting, and precomputed sample scaling with shift/mask mapping.
 
 Hardware:
 
@@ -14,9 +14,9 @@ Hardware:
 
 Test cases: 01 through 06.
 
-## 2. Final Mainline Configuration
+## 2. Checked-in Optimized Configuration
 
-The final `ver4` mainline contains the following optimizations:
+The checked-in optimized source contains the following optimizations:
 
 1. 1024 threads/block
 2. 8 CUDA streams
@@ -27,12 +27,13 @@ The final `ver4` mainline contains the following optimizations:
 7. Direct 9-tap accumulation
 8. Explicit `__fmaf_rn` operations
 9. RF row-base hoisting outside the RX loop
+10. Precomputed sample scaling and shift/mask sample-index mapping from ver33
 
-The final implementation is in [ver4/beamform.cu](/home/starrain/pp25_group22_final_project/ver4/beamform.cu).
+The implementation is in [`src/optimized/beamform.cu`](../src/optimized/beamform.cu).
 
-## 3. Case 01-06 Mainline Performance
+## 3. Archived ver4 Timing Batch
 
-The following timings are the medians from five runs of the final mainline.
+These are archived medians from a five-run ver4 benchmark batch. They are historical measurements and were not reproduced from the checked-in source snapshot. This is a separate measurement batch from the interleaved baseline comparison in the next section; the two tables should not be combined.
 
 | Case | Median beamforming time |
 |---|---:|
@@ -45,11 +46,11 @@ The following timings are the medians from five runs of the final mainline.
 
 Each case produced identical beam data across five runs.
 
-## 4. Baseline versus Final Mainline
+## 4. Archived Baseline versus ver4 Comparison
 
-The baseline was original `ver1` and the comparison used 5 interleaved runs per case.
+This archived comparison used the original `ver1` baseline and five interleaved runs per case. The optimized timing is from ver4 before the ver33 sample-mapping change was merged. Therefore this table does not measure the exact optimized source currently checked in.
 
-| Case | ver1 median | Final mainline median | Speedup | Time reduction |
+| Case | ver1 median | ver4 (pre-ver33) median | Speedup | Time reduction |
 |---|---:|---:|---:|---:|
 | 01 | 2.18590 s | 1.05240 s | 2.077x | 51.86% |
 | 02 | 2.11660 s | 1.02872 s | 2.058x | 51.40% |
@@ -58,11 +59,11 @@ The baseline was original `ver1` and the comparison used 5 interleaved runs per 
 | 05 | 2.48593 s | 1.76486 s | 1.409x | 29.01% |
 | 06 | 1.12026 s | 0.59790 s | 1.874x | 46.63% |
 
-The final mainline is therefore approximately 1.32x to 2.08x faster than the original baseline across the six cases.
+This archived comparison reports approximately 1.32x to 2.08x speedup over the original baseline across the six cases.
 
 ## 5. Accuracy
 
-The final mainline did not retain exact baseline bitwise beam data because `-use_fast_math` changes floating-point evaluation.
+The original project recorded these truth-validation results for the optimized mainline. They were not rerun from this repository because the input and truth datasets are not included. The implementation did not retain exact baseline bitwise beam data because `-use_fast_math` changes floating-point evaluation.
 
 Ground-truth validation results:
 
@@ -75,7 +76,7 @@ Ground-truth validation results:
 | 05 | 100% |
 | 06 | 100% |
 
-All cases were accepted. Beam data was also identical across five runs of the final mainline for every case.
+All cases were accepted. Beam data was also identical across five runs of that historical mainline for every case.
 
 ## 6. Optimization Evolution
 
@@ -107,12 +108,10 @@ All cases were accepted. Beam data was also identical across five runs of the fi
 | ver25 | RF row-base hoisting | About 3.18% faster |
 | ver26 | Precomputed sample scale/offset | 0-1.06% case-dependent, not adopted |
 | ver29 | TX/RX-pair work unit with atomicAdd | About 54.8% slower |
-| ver31 | One kernel launch for all beams | Case 01 faster 5.31%, but mixed across 01-06, not adopted |
-| ver32 | TX/shared-distance tile with block TX summation | Corrected variants remained slower or had earlier incorrect outputs, not adopted |
 | ver33 | Precomputed sample scale/offset and shift/mask mm/nn | 4-6.5% faster on 02-05, mixed on 01/06, adopted |
 | ver34 | Removed the redundant `nn<upsamp` guard | Exact in all cases, mixed -5.97% to +6.19%, not adopted |
-| ver31 | One kernel launch for all beams | Case-dependent, Case 01 fast 5.31%, not adopted |
-| ver32 | TX/shared-distance tile with block TX summation | Initial mapping was corrected; 4/8-depth variants had accepted accuracy but remained slower than the mainline, not adopted |
+| ver31 | One kernel launch for all beams | Case-dependent; Case 01 improved, but results were mixed across 01-06, not adopted |
+| ver32 | TX/shared-distance tile with block TX summation | Corrected variants passed accuracy validation but remained slower than the mainline, not adopted |
 
 ## 7. Block Size and Stream Count
 
@@ -138,7 +137,7 @@ Stream-count testing showed:
 | 05 | 12 | 1.78413 s |
 | 06 | 8 | 0.58386 s |
 
-Eight streams remain a stable and practical final default. A future adaptive implementation could choose block size and stream count based on `Nsample`, `UNsample`, or `Nbeam`.
+The best block size and stream count varied by case. The checked-in implementation uses 1024 threads and 8 streams as a practical single default, not as the fastest setting for every case. These screening results are historical and were not rerun from this repository checkout.
 
 ## 8. Rejected or Not-Recommended Changes
 
@@ -156,14 +155,14 @@ The following ideas were tested and rejected because they were slower, less stab
 - `[tx][sample][rx]` RF layout
 - 16/24-register limits
 - RX-distance caching
-- Precomputed sample scale/offset
+- The ver26 precomputed sample scale/offset variant (distinct from the adopted ver33 mapping)
 - Two-stream execution
 
 ## 9. Bottleneck Assessment
 
-The current kernel still spends substantial work in:
+The kernel still spends substantial work in:
 
-- 128 TX x 128 RX loops per output sample
+- `Nchan` TX x `Nchan` RX pairs per output sample (128 x 128 in most cases; Case 04 uses 64 x 64)
 - One square root for RX and cached TX distances
 - 9-tap RF/coefficients multiplication and accumulation
 - Integer sample-index conversion
@@ -174,19 +173,16 @@ Small incremental optimization now produces only 1-3% improvements. Further work
 
 ## 10. Recommended Next Phase
 
-The most promising next phase is an algorithmic or architectural change:
+The original experiments also tested one-launch and TX/shared-distance tiling approaches; neither produced a faster, validated replacement across the cases. Further work should start with fresh full-pipeline and kernel profiling, then evaluate changes against all six cases:
 
-1. Tile the TX/RX channel pair loop.
-2. Use shared memory for RF or distance tiles.
-3. Change the work unit from one output sample to one channel-pair tile or one beam/channel tile.
-4. Split valid and boundary depth ranges into separate kernels.
-5. Profile with Nsight Compute to confirm whether remaining stalls are memory, instruction, or occupancy related.
-6. Use Nsight Systems to verify stream overlap after the kernel restructuring.
-7. Use pinned host memory and asynchronous D2H/H2D transfers for full-pipeline overlap.
+1. Measure the complete pipeline, including RF loading, host-to-device transfer, beamforming, and scan conversion.
+2. Use Nsight Systems to identify whether host/device transfer overlap is currently limiting total runtime.
+3. Use Nsight Compute to profile a representative kernel after selecting a candidate change.
+4. Re-run the same five-run, interleaved benchmark and truth validation before adopting any new implementation.
 
 ## 11. Conclusion
 
-The final mainline is a clear improvement over the original baseline. It reaches 1.316x to 2.077x beamforming speedup across the six test cases while retaining accepted ground-truth accuracy.
+The archived ver1-versus-ver4 comparison reports 1.316x to 2.077x beamforming speedup across the six test cases, with accepted ground-truth accuracy. These historical figures should not be presented as a fresh benchmark of the checked-in ver33-inclusive source.
 
 The remaining gains are likely to require changes to work partitioning or memory layout. The current kernel is close to the practical limit of the tested micro-optimization approach.
 
@@ -194,10 +190,9 @@ The remaining gains are likely to require changes to work partitioning or memory
 
 ## Nsight Systems
 
-The existing Nsight Systems report for ver3 is:
+The archived Nsight Systems report for ver3 is:
 
-- [ver3 Case 01 trace](/home/starrain/pp25_group22_final_project/ver3/nsys-reports/ver3_case01.nsys-rep)
-- [ver3 SQLite trace](/home/starrain/pp25_group22_final_project/ver3/nsys-reports/ver3_case01.sqlite)
+- [ver3 Case 01 trace](./nsight/ver3_case01.nsys-rep)
 
 Nsight Systems showed 188 beam kernel launches, because Case 01 has 188 beams. All 188 launches used `beamform_baseline_kernel`.
 
@@ -230,9 +225,9 @@ The main scheduling bottleneck visible in Nsight Systems was the overall beam ke
 
 ## Nsight Compute: ver3
 
-The full ver3 NCU report is:
+The archived ver3 NCU report is:
 
-- [ver3 Case 01 full report](/home/starrain/pp25_group22_final_project/ver3/ncu-reports/ver3_case01_full.ncu-repz)
+- [ver3 Case 01 full report](./nsight/ver3_case01_full.ncu-repz)
 
 Representative launch:
 
@@ -259,11 +254,11 @@ Nsight Compute identified the following:
 
 The source counter warning is important: stall samples were attributed to instructions waiting for memory, not necessarily to the RF load instruction that produced the data. Therefore, the RF load and later consumers such as `val +=` must be analyzed together.
 
-## Nsight Compute: Final ver4 Mainline
+## Nsight Compute: Historical ver4 Mainline
 
-A final full selected-section NCU report was produced for the current mainline:
+A full selected-section NCU report was produced for the historical ver4 mainline:
 
-- [ver4 Case 01 NCU report](/home/starrain/pp25_group22_final_project/ver4/ncu-reports/ver4_case01_full.ncu-repz)
+- [ver4 Case 01 NCU report](./nsight/ver4_case01_full.ncu-repz)
 
 Representative launch:
 
@@ -296,10 +291,10 @@ Compared with the ver3 report:
 The comparison is informative but not directly a speed ranking:
 
 - ver3 used 256 threads/block and a smaller launch shape.
-- The final mainline used 1024 threads/block and additional optimizations.
+- The historical ver4 mainline used 1024 threads/block and additional optimizations.
 - A single launch profile is not a replacement for 5-run wall-clock median testing.
 - The final kernel has better achieved occupancy, but more warp cycles per instruction.
-- The final mainline's stall sampling report did not expose a complete CPI stall table because `smsp__pcsamp_sample_count` was unavailable in this profile.
+- The historical ver4 stall-sampling report did not expose a complete CPI stall table because `smsp__pcsamp_sample_count` was unavailable in this profile.
 
 ## Nsight Interpretation
 
@@ -314,32 +309,28 @@ The NCU evidence supports the following conclusions:
 
 ## Recommended Nsight Follow-up
 
-For the next profiling phase:
+The archived profiles predate the ver33-inclusive optimized source in this
+repository. To update the evidence, profile the checked-in baseline and
+optimized versions with identical inputs and launch configuration:
 
-1. Run final ver4 and one candidate tiled kernel with the same 188-beam Case 01 workload.
-2. Collect source counters including:
-   - Warp Stall Sampling
-   - Long Scoreboard
-   - Short Scoreboard
-   - MIO Queue
-   - LSU
-3. Add NCU `--section WarpStateStats --section SchedulerStats --section MemoryWorkloadAnalysis --section InstructionStats --section Occupancy`.
-4. Add `--metrics smsp__pcsamp_sample_count` to restore source stall sampling if available.
-5. Use Nsight Systems to verify actual overlap for 4, 8, and 12 streams.
-6. Profile only the representative beam kernel, not the RF-loading and PNG-conversion phases.
+1. Use Nsight Systems to capture full-pipeline transfer and stream overlap.
+2. Use Nsight Compute on a representative beam kernel with scheduler, warp
+   state, memory workload, instruction, and occupancy sections.
+3. Compare kernel metrics separately from end-to-end wall-clock medians.
+4. Confirm whether source-line sampling is available before drawing
+   source-level conclusions.
 
 ## Nsight Report Files
 
-- [ver3 full NCU report](/home/starrain/pp25_group22_final_project/ver3/ncu-reports/ver3_case01_full.ncu-repz)
-- [ver3 Nsight Systems report](/home/starrain/pp25_group22_final_project/ver3/nsys-reports/ver3_case01.nsys-rep)
-- [ver3 Nsight Systems SQLite trace](/home/starrain/pp25_group22_final_project/ver3/nsys-reports/ver3_case01.sqlite)
-- [Final ver4 NCU report](/home/starrain/pp25_group22_final_project/ver4/ncu-reports/ver4_case01_full.ncu-repz)
-- [Source stall-sampling NCU report](/home/starrain/pp25_group22_final_project/ver4/ncu-reports/ver4_case01_stall_sampling.ncu-repz)
-- [Line-info source sampling NCU report](/home/starrain/pp25_group22_final_project/ver4/ncu-reports/ver4_case01_lineinfo.ncu-repz)
+- [ver3 full NCU report](./nsight/ver3_case01_full.ncu-repz)
+- [ver3 Nsight Systems report](./nsight/ver3_case01.nsys-rep)
+- [ver4 NCU report](./nsight/ver4_case01_full.ncu-repz)
+- [Source stall-sampling NCU report](./nsight/ver4_case01_stall_sampling.ncu-repz)
+- [Line-info source-sampling NCU report](./nsight/ver4_case01_lineinfo.ncu-repz)
 
 ## Latest Stall-Sampling Findings
 
-The source stall-sampling profile collected `smsp__pcsamp_sample_count` for one representative beam kernel launch.
+The archived source stall-sampling profile collected `smsp__pcsamp_sample_count` for one representative beam kernel launch.
 
 The scheduler found:
 
@@ -378,12 +369,4 @@ The source counter warning for barrier stall metrics remained:
 
 ## Data-Driven Next Optimization
 
-The profile does not support more shared-distance tiling: the central loop is already a highly arithmetic and memory-dependent loop, and a previous `ver32` tiling test produced incorrect outputs and additional overhead.
-
-The next optimization should not be more warp sharing or more RF reuse. It should reduce work in the central loop itself:
-
-1. Replace repeated `sqrtf(drx/dtx)` work with precomputed or propagated distance tables.
-2. Precompute sample-index conversion (`mm`, `nn`) once for adjacent TX/RX pairs.
-3. Split central and boundary depth paths.
-4. Tile or reorder RF data only after confirming a coalescing improvement.
-5. Add a new Nsight profile after such a kernel restructuring.
+The profiles do not establish that DRAM bandwidth is the limiting factor. The historical tests also found that warp-level RF reuse and corrected shared-distance tiling did not outperform the mainline. Any new approach should therefore be treated as a hypothesis and measured against the complete six-case workload; the profiling data alone does not justify another specific kernel redesign.

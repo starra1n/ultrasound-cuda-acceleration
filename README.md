@@ -1,47 +1,52 @@
-# Ultrasound Image Reconstruction GPU Acceleration
+# CUDA Ultrasound Beamforming
 
 CUDA implementation of an ultrasound RF beamforming and image reconstruction pipeline.
 
-## Summary
+## Highlights
 
-- Accelerates beamforming with CUDA streams and 1024 threads/block.
-- Uses shared-memory channel positions, TX distance caching, unrolled interpolation, explicit FMA, and RF row-address hoisting.
-- Benchmarks the original GPU baseline against the optimized implementation on Case 01-06.
-- Uses Nsight Systems and Nsight Compute for scheduling and kernel profiling.
-- Achieves approximately 1.32x to 2.08x speedup over the original ver1 implementation.
+- Accelerates beamforming with CUDA streams and a 1024-thread default block.
+- Applies shared-memory channel-position caching, TX-distance caching, unrolled 9-tap interpolation, explicit FMA, and RF row-address hoisting.
+- Compares the original GPU baseline with the optimized implementation across six test cases.
+- Uses Nsight Systems and Nsight Compute to inspect kernel scheduling and performance.
 
-## Repository Structure
+## Repository layout
 
 ```text
 src/
   baseline/       Original GPU baseline
-  optimized/      Final optimized CUDA implementation
-benchmarks/       Timing and validation results
-docs/nsight/      Nsight Compute and Systems reports
-docs/            Optimization analysis
-scripts/          Test-data setup
+  optimized/      Optimized CUDA implementation
+benchmarks/       Archived timing and validation results
+docs/             Optimization and profiling reports
+scripts/          Optional RF test-data download helper
 ```
 
 ## Requirements
 
-- NVIDIA GPU with CUDA support
-- CUDA Toolkit
-- GNU Make
-- NVIDIA Nsight Systems and Nsight Compute for profiling
+- NVIDIA GPU and CUDA Toolkit
+- GNU Make and a C++17 compiler
+- Nsight Systems / Nsight Compute to open the archived profiling reports
 
 ## Build
 
-```bash
-cd src/baseline
-make
+Run either implementation from its directory:
 
-cd ../optimized
-make
+```bash
+make -C src/baseline
+make -C src/optimized
 ```
 
-## Run
+The optimized Makefile defaults to 1024 threads per block. Override it with
+`make -C src/optimized THREADS=...` when testing another block size.
 
-Place test data outside Git at the repository root:
+## Test data and run
+
+Large RF data, parameter text files, and ground-truth images are not committed.
+The optional [`scripts/download_testdata.sh`](scripts/download_testdata.sh)
+helper downloads and extracts RF data for Cases 01-03 only; it does not obtain
+the parameter files or truth images. Install `gdown` with
+`python3 -m pip install --user gdown`, then run the helper from any directory
+and place the required files under `testcase/` and `truth/` at the repository
+root:
 
 ```text
 testcase/01.DAT
@@ -49,17 +54,26 @@ testcase/01.txt
 truth/01.png
 ```
 
+Generate and validate an image:
+
 ```bash
-cd src/optimized
-make run CASE=01 OUT=image01.png
-./validate ../../result/image01.png ../../truth/01.png
+make -C src/optimized run CASE=01 OUT=image01.png
+make -C src/optimized check CASE=01 OUT=image01.png
 ```
 
-Case 02-06 use the same pattern.
+The same commands work for Cases 02-06 when their input and truth files are
+available. The baseline uses the same Make targets under `src/baseline/`.
 
-## Benchmark Results
+## Archived benchmark results
 
-| Case | ver1 median | Optimized ver4 median | Speedup |
+The table below is the archived five-run, interleaved comparison of ver1
+against the ver4 implementation before the ver33 sample-mapping change. The
+checked-in optimized source includes that later ver33 change, so these numbers
+are historical results, not a benchmark of the exact source snapshot in this
+repository. See [`benchmarks/case_results.csv`](benchmarks/case_results.csv)
+and [`docs/OPTIMIZATION_REPORT.md`](docs/OPTIMIZATION_REPORT.md) for details.
+
+| Case | ver1 median | ver4 (pre-ver33) median | Speedup |
 |---|---:|---:|---:|
 | 01 | 2.18590 s | 1.05240 s | 2.077x |
 | 02 | 2.11660 s | 1.02872 s | 2.058x |
@@ -68,11 +82,16 @@ Case 02-06 use the same pattern.
 | 05 | 2.48593 s | 1.76486 s | 1.409x |
 | 06 | 1.12026 s | 0.59790 s | 1.874x |
 
-Full data is documented in [docs/OPTIMIZATION_REPORT.md](docs/OPTIMIZATION_REPORT.md).
+These are beamforming timings from an NVIDIA GeForce RTX 3070 system. GPU
+timings depend on hardware, driver, and system load.
 
-## Accuracy
+## Accuracy and verification
 
-| Case | Accuracy |
+The original project recorded the following truth-validation accuracy for the
+optimized implementation. Those results were not rerun from this repository
+because the input and truth datasets are not included.
+
+| Case | Recorded accuracy |
 |---|---:|
 | 01 | 100% |
 | 02 | 99.9991% |
@@ -81,8 +100,17 @@ Full data is documented in [docs/OPTIMIZATION_REPORT.md](docs/OPTIMIZATION_REPOR
 | 05 | 100% |
 | 06 | 100% |
 
-`-use_fast_math` may change raw floating-point beam data, but every generated PNG passes the project validator.
+`-use_fast_math` can change floating-point beam data; the recorded PNG outputs
+passed the project validator. Both baseline and optimized targets were
+successfully built with CUDA Toolkit 12.0 and GNU Make in the environment used
+to prepare this repository. Runtime validation requires the omitted datasets.
 
-## Profiling
+## Nsight reports
 
-Representative Nsight Compute and Nsight Systems reports are stored in `docs/nsight/`.
+Archived Nsight Compute and Nsight Systems reports are in [`docs/nsight/`](docs/nsight/).
+
+## License
+
+No project-wide license is included. Public visibility does not grant reuse
+rights; confirm with the project contributors before adding one. Third-party
+headers retain their own license notices.
