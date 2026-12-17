@@ -7,7 +7,7 @@ CUDA implementation of an ultrasound RF beamforming and image reconstruction pip
 - Accelerates beamforming with CUDA streams and a 1024-thread default block.
 - Applies shared-memory channel-position caching, TX-distance caching, unrolled 9-tap interpolation, explicit FMA, and RF row-address hoisting.
 - Compares the original GPU baseline with the optimized implementation across six test cases.
-- Uses Nsight Systems and Nsight Compute to inspect kernel scheduling and performance.
+- Includes Nsight Compute profiles for the original baseline and the best available optimized build.
 
 ## Repository layout
 
@@ -24,7 +24,7 @@ scripts/          Optional RF test-data download helper
 
 - NVIDIA GPU and CUDA Toolkit
 - GNU Make and a C++17 compiler
-- Nsight Systems / Nsight Compute to open the archived profiling reports
+- Nsight Compute to open the archived profiling reports
 
 ## Build
 
@@ -107,7 +107,11 @@ to prepare this repository. Runtime validation requires the omitted datasets.
 
 ## Nsight reports
 
-Archived Nsight Compute and Nsight Systems reports are in [`docs/nsight/`](docs/nsight/).
+Selected Nsight Compute reports for the original ver1 baseline and the best
+available ver4 optimized build are in [`docs/nsight/`](docs/nsight/). The ver4
+profiles predate the ver33 sample-mapping change, so they do not profile the
+exact optimized source currently checked in. No comparable Nsight Systems
+trace is included.
 
 ## License
 

@@ -190,73 +190,33 @@ The remaining gains are likely to require changes to work partitioning or memory
 
 ## Nsight Systems
 
-The archived Nsight Systems report for ver3 is:
+The only available Systems trace was captured for an intermediate ver3 build,
+so it is not included in this baseline-versus-best profile set. A fresh trace
+of the checked-in source is needed for current stream-overlap analysis.
 
-- [ver3 Case 01 trace](./nsight/ver3_case01.nsys-rep)
+## Nsight Compute: Original ver1 Baseline
 
-Nsight Systems showed 188 beam kernel launches, because Case 01 has 188 beams. All 188 launches used `beamform_baseline_kernel`.
+The original GPU baseline profile is:
 
-The CUDA API summary for ver3 showed:
-
-| Operation | Count | Total time |
-|---|---:|---:|
-| cudaDeviceSynchronize | 1 | 1.162 s |
-| cudaMalloc | 4 | 152.768 ms |
-| cudaMemcpy | 191 | 28.965 ms |
-| cudaLaunchKernel | 188 | 3.469 ms |
-| cudaMemsetAsync | 188 | 2.636 ms |
-
-The GPU kernel summary showed:
-
-| Kernel | Instances | Total time | Average | Median |
-|---|---:|---:|---:|---:|
-| beamform_baseline_kernel | 188 | 4.032 s | 21.446 ms | 20.446 ms |
-
-The report also confirmed the 188 independent output kernels were spread across 4 streams in the ver3 implementation.
-
-The Nsight Systems D2H transfer summary showed:
-
-| Operation | Count | Average | Total |
-|---|---:|---:|---:|
-| D2H beam copy | 188 | 3.601 us | 677 us |
-| Beam memset | 188 | 4.275 us | 804 us |
-
-The main scheduling bottleneck visible in Nsight Systems was the overall beam kernel workload, not the D2H/H2D copy volume. The D2H total was only 12.321 MB across 188 outputs.
-
-## Nsight Compute: ver3
-
-The archived ver3 NCU report is:
-
-- [ver3 Case 01 full report](./nsight/ver3_case01_full.ncu-repz)
+- [ver1 Case 01 stall report](./nsight/ver1_case01_stalls.ncu-repz)
 
 Representative launch:
 
 - Block size: 256
 - Grid: 64 blocks
-- Registers/thread: 40
-- Kernel duration: 9.94 ms
-- Memory throughput: 41.90%
-- Memory workload throughput: 16.93 Gbyte/s
-- L1/TEX hit rate: 96.76%
-- L2 hit rate: 32.25%
-- Warp cycles per issued instruction: 6.58
-- Theoretical occupancy: 100%
-- Achieved occupancy: 22.79%
+- Registers/thread: 38 (40 allocated)
+- Kernel duration: 10.26 ms
+- Warp cycles per issued instruction: 7.53
+- Active warps per scheduler: 2.74
+- Eligible warps per scheduler: 0.48
 
-Nsight Compute identified the following:
+The report attributes about 47.7% of the average issue gap to L1TEX
+scoreboard stalls. Stall samples identify where a warp waits, not necessarily
+the instruction that produced the awaited data.
 
-- ALU utilization was 26.5% and not the dominant pipeline bottleneck.
-- LSU/memory instruction utilization was 41.9% by executed-instruction count.
-- L1TEX Long Scoreboard stalls were the largest stated stall reason.
-- L1TEX stall represented about 41.5% of the 6.58 average cycles between instruction issues.
-- Theoretical occupancy was 100%, but achieved occupancy was only 22.79%.
-- This is consistent with workload imbalance, divergent warps, and long sampling/latency behavior rather than a bandwidth saturation.
+## Nsight Compute: Best Available Optimized Build
 
-The source counter warning is important: stall samples were attributed to instructions waiting for memory, not necessarily to the RF load instruction that produced the data. Therefore, the RF load and later consumers such as `val +=` must be analyzed together.
-
-## Nsight Compute: Historical ver4 Mainline
-
-A full selected-section NCU report was produced for the historical ver4 mainline:
+The best available optimized profile is from the historical ver4 build:
 
 - [ver4 Case 01 NCU report](./nsight/ver4_case01_full.ncu-repz)
 
@@ -264,57 +224,52 @@ Representative launch:
 
 - Block size: 1024
 - Grid: 16 blocks
-- Registers/thread: 32
+- Registers/thread: 40
 - Kernel duration: 13.99 ms
 - Memory throughput: 32.15%
 - Memory workload throughput: 15.38 Gbyte/s
 - L1/TEX hit rate: 96.78%
 - L2 hit rate: 26.47%
 - Warp cycles per issued instruction: 14.73
-- Theoretical occupancy: 66.67%
 - Achieved occupancy: 65.92%
 
-Compared with the ver3 report:
+The ver4 profile predates the ver33 sample-mapping change and does not
+represent the exact optimized source currently checked in.
 
-| Metric | ver3 | Final ver4 |
+| Metric | ver1 baseline | ver4 optimized profile |
 |---|---:|---:|
 | Block size | 256 | 1024 |
-| Registers/thread | 40 | 32 |
-| Duration | 9.94 ms | 13.99 ms |
-| Memory throughput | 41.90% | 32.15% |
-| L1/TEX hit rate | 96.76% | 96.78% |
-| L2 hit rate | 32.25% | 26.47% |
-| Warp cycles/instruction | 6.58 | 14.73 |
-| Theoretical occupancy | 100% | 66.67% |
-| Achieved occupancy | 22.79% | 65.92% |
+| Grid size | 64 | 16 |
+| Registers/thread | 38 (40 allocated) | 40 |
+| Kernel duration | 10.26 ms | 13.99 ms |
+| Warp cycles/instruction | 7.53 | 14.73 |
+| Eligible warps/scheduler | 0.48 | 1.38 |
 
-The comparison is informative but not directly a speed ranking:
-
-- ver3 used 256 threads/block and a smaller launch shape.
-- The historical ver4 mainline used 1024 threads/block and additional optimizations.
-- A single launch profile is not a replacement for 5-run wall-clock median testing.
-- The final kernel has better achieved occupancy, but more warp cycles per instruction.
-- The historical ver4 stall-sampling report did not expose a complete CPI stall table because `smsp__pcsamp_sample_count` was unavailable in this profile.
+These are single-kernel Nsight measurements, not end-to-end benchmark
+results. The profiler adds overhead, and the launch configurations differ;
+use the five-run interleaved timing table above for performance claims.
 
 ## Nsight Interpretation
 
-The NCU evidence supports the following conclusions:
+The optimized profile indicates the following for its historical ver4
+kernel:
 
 1. Memory does not appear to be DRAM-bandwidth saturated.
-2. L1/TEX hit rate remains high in both profiles, around 96.8%.
-3. The likely limiting factors are memory latency, instruction scheduling, and workload imbalance.
-4. The final 1024-block shape improves achieved occupancy to about 65.92%.
-5. The final kernel still spends 14.73 warp cycles per issued instruction, compared with 6.58 for the older ver3 shape.
-6. The 188 separate beam launches and stream scheduling can hide independent beam kernels, but stream overlap cannot remove the compute/memory cost of each beam.
+2. Its L1/TEX hit rate is high at about 96.8%.
+3. Memory latency and instruction scheduling remain relevant; high cache hit
+   rate does not by itself establish the cause of all stalls.
+4. The measured achieved occupancy is about 65.92%.
 
 ## Recommended Nsight Follow-up
 
-The archived profiles predate the ver33-inclusive optimized source in this
-repository. To update the evidence, profile the checked-in baseline and
+The archived optimized profiles predate the ver33-inclusive source in this
+repository. To update the comparison, profile the checked-in baseline and
 optimized versions with identical inputs and launch configuration:
 
-1. Use Nsight Systems to capture full-pipeline transfer and stream overlap.
-2. Use Nsight Compute on a representative beam kernel with scheduler, warp
+1. Capture the full pipeline with Nsight Systems to measure transfer and
+   stream overlap.
+2. Use Nsight Compute on representative baseline and optimized beam kernels
+   with scheduler, warp
    state, memory workload, instruction, and occupancy sections.
 3. Compare kernel metrics separately from end-to-end wall-clock medians.
 4. Confirm whether source-line sampling is available before drawing
@@ -322,8 +277,7 @@ optimized versions with identical inputs and launch configuration:
 
 ## Nsight Report Files
 
-- [ver3 full NCU report](./nsight/ver3_case01_full.ncu-repz)
-- [ver3 Nsight Systems report](./nsight/ver3_case01.nsys-rep)
+- [ver1 baseline NCU report](./nsight/ver1_case01_stalls.ncu-repz)
 - [ver4 NCU report](./nsight/ver4_case01_full.ncu-repz)
 - [Source stall-sampling NCU report](./nsight/ver4_case01_stall_sampling.ncu-repz)
 - [Line-info source-sampling NCU report](./nsight/ver4_case01_lineinfo.ncu-repz)
