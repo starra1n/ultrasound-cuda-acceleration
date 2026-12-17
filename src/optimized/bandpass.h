@@ -1,14 +1,14 @@
 #pragma once
 #include <vector>
 
-// default 41-tap
+// Apply the default 41-tap bandpass filter.
 void apply_fir_bp41(std::vector<float>& x);
 
-// dynamic FIR
+// Design and apply a bandpass FIR using the supplied frequencies.
 void apply_dynamic_fir(std::vector<float>& x,
                        float fs, float f1, float f2);
 
-// rf[tx][rx][sample]
+// Filter each RF trace in the [tx][rx][sample] cube.
 void bandpass_apply_all(
     std::vector<std::vector<std::vector<float>>>& rf,
     int Nchan, int Nsample,

@@ -1,4 +1,3 @@
-// main.cpp
 #include <iostream>
 #include <fstream>
 #include <vector>
@@ -10,10 +9,7 @@
 
 using namespace std;
 
-// ---------------------------------------------------------
-// 讀 RF 檔案到 rf[tx][rx][sample]，全部用 float 表示
-// 不做 normalize，只是 short→float / float→float
-// ---------------------------------------------------------
+// Load RF samples into a float cube without amplitude normalization.
 static vector<vector<vector<float>>> load_rf_cube(
     const char* filename,
     const BFParams& p)
@@ -39,7 +35,7 @@ static vector<vector<vector<float>>> load_rf_cube(
     if (fsize != expected) {
         cerr << "[RF] File size mismatch: got " << fsize
              << ", expected " << expected << endl;
-        // 不 exit，先試著讀
+        // Report the mismatch but continue loading the file.
     }
 
     cout << "[RF] Reading " << filename
@@ -61,7 +57,7 @@ static vector<vector<vector<float>>> load_rf_cube(
             for (int rx = 0; rx < Nchan; ++rx) {
                 fin.read((char*)tmp.data(), Nsample * sizeof(int32_t));
                 for (int i = 0; i < Nsample; ++i)
-                    rf[tx][rx][i] = (float)tmp[i];   // 直接轉 float
+                    rf[tx][rx][i] = (float)tmp[i];   // Convert int32 samples to float.
             }
         }
     }else {
@@ -85,13 +81,13 @@ int main(int argc, char** argv)
     const char* beam_file = argv[3];
     const char* png_file  = argv[4];
 
-    // 1) 讀取參數
+    // Load reconstruction parameters.
     BFParams p = load_params(txt_file);
 
-    // 2) 讀取 RF (float cube，不做 normalize)
+    // Load RF data and convert integer samples to float.
     auto rf = load_rf_cube(rf_file, p);
 
-    // 3) Bandpass FIR (1.5–6 MHz, 41-tap)
+    // Apply the configured bandpass filter.
     cout << "[Main] Applying 41-tap bandpass...\n";
     bandpass_apply_all(rf, p.Nchan, p.Nsample,
                    p.fs,                 // MHz
@@ -99,10 +95,10 @@ int main(int argc, char** argv)
                    p.bp_low,            // MHz
                    p.bp_high);
 
-    // 4) Beamforming
+    // Form the focused beams.
     run_beamform(rf, p, beam_file);
 
-    // 5) Scan conversion + B-mode PNG
+    // Convert the beams to a scan-converted B-mode image.
     run_scan_conversion(beam_file, p, png_file);
 
     cout << "All done." << endl;

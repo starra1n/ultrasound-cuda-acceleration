@@ -52,7 +52,7 @@ BFParams load_params(const char* filename)
         else if (key == "pitch")        p.pitch = stof(val);
         else if (key == "soundv")       p.soundv = stof(val);
 
-        // ---- 新增的兩個 fields ----
+        // Optional bandpass cutoff frequencies.
         else if (key == "bandpass_low") {
             p.bp_low = stof(val);
             p.has_bp = true;

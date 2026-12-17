@@ -1,20 +1,7 @@
-// ============================================================
-// beamform_baseline_3D.cu
-// ------------------------------------------------------------
-// BASELINE GPU VERSION (3D semantic version)
-//
-// - One thread computes ONE output sample j
-// - No shared memory
-// - No warp primitives
-// - No constant memory
-// - No __ldg
-// - No tiling
-// - No loop unrolling
-// - No stream pipelining
-//
-// ★ RF is treated as true 3D data: rf[tx][rx][sample]
-// ★ Memory layout is still contiguous [Tx][Rx][SamplePad]
-// ============================================================
+// Baseline CUDA beamformer.
+// One thread computes one upsampled output sample. Beams are processed
+// sequentially, with direct RF indexing and a loop over the nine interpolation taps.
+// RF data is stored contiguously as [tx][rx][sample].
 
 #include <cstdio>
 #include <cstdlib>
@@ -31,9 +18,7 @@ using namespace std;
 
 #define UPSAMP 8
 
-// ------------------------------------------------------------
-// Error checking
-// ------------------------------------------------------------
+// Report CUDA runtime and kernel-launch errors.
 static inline void checkCuda(cudaError_t e, const char* msg)
 {
     if (e != cudaSuccess) {
@@ -53,9 +38,7 @@ static inline void checkLastKernel(const char* msg)
     }
 }
 
-// ------------------------------------------------------------
-// BASELINE Kernel
-// ------------------------------------------------------------
+// Compute one beam sample by summing contributions from all TX/RX pairs.
 __global__ void beamform_baseline_kernel(
     const float* __restrict__ rf,     // [Nchan * Nchan * Nsample]
     const float* __restrict__ xchan,  // [Nchan]
@@ -73,18 +56,18 @@ __global__ void beamform_baseline_kernel(
     float rangeoffset,
     float drange)
 {
-    // One thread per output sample
+    // Map each thread to one upsampled output sample.
     int j = blockIdx.x * blockDim.x + threadIdx.x;
     if (j >= UNsample) return;
 
-    // Pixel position
+    // Convert the sample index to a point in the imaging plane.
     float depth = rangeoffset + (float)j * drange;
     float px = depth * sint;
     float pz = depth * cost;
 
     float sum = 0.0f;
 
-    // Loop over all TX / RX
+    // Accumulate the interpolated RF signal across all TX/RX pairs.
     for (int tx = 0; tx < Nchan; ++tx) {
 
         float dx_tx = px - xchan[tx];
@@ -123,9 +106,7 @@ __global__ void beamform_baseline_kernel(
     d_beam[j] = sum;
 }
 
-// ------------------------------------------------------------
-// Host code
-// ------------------------------------------------------------
+// Prepare device inputs and process beams sequentially.
 void run_beamform(const vector<vector<vector<float>>>& rf,
                   const BFParams& p,
                   const char* beamfile)
@@ -136,9 +117,7 @@ void run_beamform(const vector<vector<vector<float>>>& rf,
     const int Nsample   = p.Nsample;
     const int UNsample  = UPSAMP * Nsample;
 
-    // --------------------------------------------------------
-    // Flatten RF: [Tx][Rx][Sample]
-    // --------------------------------------------------------
+    // Flatten the RF cube into contiguous [tx][rx][sample] storage.
     vector<float> rf_flat((size_t)Nchan * Nchan * Nsample);
 
     for (int tx = 0; tx < Nchan; ++tx) {
@@ -152,13 +131,13 @@ void run_beamform(const vector<vector<vector<float>>>& rf,
         }
     }
 
-    // Channel positions
+    // Compute the lateral position of each transducer element.
     vector<float> xchan(Nchan);
     for (int i = 0; i < Nchan; ++i) {
         xchan[i] = (i + 1 - (Nchan + 1) / 2.0f) * p.pitch;
     }
 
-    // Interpolation coefficients (GLOBAL memory, baseline)
+    // Store interpolation coefficients in device global memory.
     float Interp[72] = {
         0,-0.0024f,-0.0046f,-0.0061f,-0.0068f,-0.0065f,-0.0052f,-0.0029f,
         0,0.0136f,0.0258f,0.0349f,0.0395f,0.0384f,0.0312f,0.0181f,
@@ -170,9 +149,7 @@ void run_beamform(const vector<vector<vector<float>>>& rf,
         0,-0.0029f,-0.0052f,-0.0065f,-0.0068f,-0.0061f,-0.0046f,-0.0024f
     };
 
-    // --------------------------------------------------------
-    // Device memory
-    // --------------------------------------------------------
+    // Allocate and populate device buffers.
     float *d_rf = nullptr, *d_xchan = nullptr, *d_interp = nullptr, *d_beam = nullptr;
 
     size_t bytes_rf   = rf_flat.size() * sizeof(float);
@@ -187,9 +164,7 @@ void run_beamform(const vector<vector<vector<float>>>& rf,
     checkCuda(cudaMemcpy(d_xchan, xchan.data(), Nchan * sizeof(float), cudaMemcpyHostToDevice), "H2D Xchan");
     checkCuda(cudaMemcpy(d_interp, Interp, 72 * sizeof(float), cudaMemcpyHostToDevice), "H2D Interp");
 
-    // --------------------------------------------------------
-    // Beam parameters
-    // --------------------------------------------------------
+    // Derive beam geometry and depth sampling from the acquisition parameters.
     float apersize = Nchan * p.pitch;
     float lambda   = p.soundv / p.fc;
     float dsin     = lambda / apersize / 2.0f;
@@ -197,7 +172,7 @@ void run_beamform(const vector<vector<vector<float>>>& rf,
     float rangeoffset = p.timeoffset * p.soundv / 2.0f;
     int   Nbeam    = (int)(sqrtf(2.0f) / dsin + 0.5f);
 
-    // Launch config
+    // Configure the one-thread-per-output-sample grid.
     int threadsPerBlock = 256;
     int blocksPerGrid = (UNsample + threadsPerBlock - 1) / threadsPerBlock;
 
@@ -209,9 +184,7 @@ void run_beamform(const vector<vector<vector<float>>>& rf,
         exit(EXIT_FAILURE);
     }
 
-    // --------------------------------------------------------
-    // Beam loop (no pipelining)
-    // --------------------------------------------------------
+    // Launch and synchronize one beam at a time.
     for (int b = 0; b < Nbeam; ++b) {
 
         float sint = dsin * (b + 1 - (Nbeam + 1) / 2.0f);

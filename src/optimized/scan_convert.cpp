@@ -1,4 +1,3 @@
-// scan_convert.cpp
 #define STB_IMAGE_WRITE_IMPLEMENTATION
 #include "stb_image_write.h"
 
@@ -43,7 +42,7 @@ void run_scan_conversion(
     const int upsamp   = 8;
     const int UNsample = Nsample * upsamp;
 
-    // 讀檔大小 → Nbeam
+    // Derive the number of beams from the binary file size.
     ifstream fin(beamfile, ios::binary | ios::ate);
     if (!fin) {
         cerr << "[Scan] Cannot open beamfile.\n";
@@ -64,7 +63,7 @@ void run_scan_conversion(
     fin.read((char*)bf.data(), bf.size() * sizeof(float));
     fin.close();
 
-    // --------- envelope + global max + log (dB) ---------
+    // Compute the envelope, normalize to the global peak, and apply log compression.
     cout << "[Scan] Envelope + log compression (DR=60dB)...\n";
 
     const float DR  = 60.0f;
@@ -72,7 +71,7 @@ void run_scan_conversion(
 
     float global_max = 0.0f;
 
-    // envelope for each beam, 同時找 global max
+    // Compute each beam's envelope and track the global peak.
     for (int b = 0; b < Nbeam; ++b) {
         vector<float> line(UNsample);
         for (int i = 0; i < UNsample; ++i)
@@ -89,17 +88,17 @@ void run_scan_conversion(
 
     if (global_max < eps) global_max = 1.0f;
 
-    // 轉 dB：20*log10(a / global_max)
+    // Convert normalized amplitudes to decibels.
     for (auto& x : bf) {
         float v = x / global_max;
         if (v < eps) v = eps;
-        float db = 20.0f * log10f(v);      // 0 ~ -∞
-        if (db < -DR) db = -DR;           // limit to DR
+        float db = 20.0f * log10f(v);
+        if (db < -DR) db = -DR;
         if (db > 0.0f) db = 0.0f;
-        x = db;                           // 存 dB 值
+        x = db;
     }
 
-    // --------- 幾何參數 (扇形) ---------
+    // Compute the sector geometry and output sampling intervals.
     float apersize = p.Nchan * p.pitch;
     float lambda   = p.soundv / p.fc;
     float dsin     = lambda / apersize / 2.0f;
@@ -124,9 +123,9 @@ void run_scan_conversion(
     float dx = (2.0f * x_max) / outW;
     float dy = r_max / outH;
 
-    vector<float> img(outW * outH, -DR);  // dB 空間，初始化為最低強度
+    vector<float> img(outW * outH, -DR);  // Initialize pixels outside the scan sector to minimum intensity.
 
-    // --------- Scan Conversion (dB 空間) ---------
+    // Interpolate neighboring beams and depth samples in decibel space.
     cout << "[Scan] Scan converting...\n";
 
     for (int iy = 0; iy < outH; ++iy) {
@@ -165,18 +164,17 @@ void run_scan_conversion(
             float v1 = v01 * (1.0f - tb) + v11 * tb;
             float v  = v0 * (1.0f - td) + v1 * td;
 
-            // 仍然是 dB 空間，範圍大約 [-DR, 0]
             img[iy * outW + ix] = v;
         }
     }
 
-    // --------- dB → 0~255 灰階 ---------
+    // Map the decibel image to 8-bit grayscale.
     vector<unsigned char> out(outW * outH);
     for (int i = 0; i < outW * outH; ++i) {
         float v = img[i];
         if (v < -DR) v = -DR;
         if (v > 0.0f) v = 0.0f;
-        float x = (v + DR) / DR;            // -DR..0 → 0..1
+        float x = (v + DR) / DR;
         out[i] = (unsigned char)(x * 255.0f);
     }
 

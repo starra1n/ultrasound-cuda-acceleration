@@ -4,7 +4,7 @@
 using namespace std;
 
 // ============================================================
-// 原本固定 41-tap FIR：1.5–6 MHz
+// Apply the fixed 41-tap FIR bandpass filter used by the default path.
 // ============================================================
 void apply_fir_bp41(vector<float>& x)
 {
@@ -37,8 +37,7 @@ void apply_fir_bp41(vector<float>& x)
 
 
 // ============================================================
-// 動態 FIR 產生器（Hamming window）
-// taps = 41
+// Design a Hamming-windowed bandpass FIR with the requested tap count.
 // ============================================================
 static vector<double> make_fir(int taps, double fs, double f1, double f2)
 {
@@ -64,12 +63,12 @@ static vector<double> make_fir(int taps, double fs, double f1, double f2)
 
 
 // ============================================================
-// 動態 FIR 應用
+// Design and apply a 201-tap FIR for the requested cutoff frequencies.
 // ============================================================
 void apply_dynamic_fir(std::vector<float>& x,
                        float fs_MHz, float f1_MHz, float f2_MHz)
 {
-    // FIR 設計必須使用 Hz，因此在這裡做內部轉換
+    // Convert MHz inputs to Hz for filter design.
     double fs = fs_MHz * 1e6;
     double f1 = f1_MHz * 1e6;
     double f2 = f2_MHz * 1e6;
@@ -96,7 +95,7 @@ void apply_dynamic_fir(std::vector<float>& x,
 
 
 // ============================================================
-// 統一 bandpass 入口：依照 has_bp 切換模式
+// Apply either the custom bandpass filter or the default 41-tap filter.
 // ============================================================
 void bandpass_apply_all(
     vector<vector<vector<float>>>& rf,
@@ -109,7 +108,7 @@ void bandpass_apply_all(
 
             if (has_bp)
                 apply_dynamic_fir(rf[tx][rx],
-                                  fs_MHz,       // 全部 MHz
+                                  fs_MHz,       // All frequencies are in MHz.
                                   bp_low_MHz,
                                   bp_high_MHz);
             else

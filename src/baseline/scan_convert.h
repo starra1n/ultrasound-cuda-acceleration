@@ -1,4 +1,3 @@
-// scan_convert.h
 #pragma once
 #include "params.h"
 
