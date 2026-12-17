@@ -1,0 +1,9 @@
+*.o
+*.dat
+*.png
+*.exe
+ultrasound
+validate
+__pycache__/
+.vscode/
+result/
