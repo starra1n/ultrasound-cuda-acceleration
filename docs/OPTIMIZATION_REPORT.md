@@ -181,12 +181,37 @@ Interpretation:
 - Four, eight, and twelve streams were close in the six-case aggregate, while
   their per-case results differed. Eight streams remains a reasonable default,
   not a proven per-case optimum.
-- The 768-thread block and 1024-thread block were effectively tied overall.
+- In the first screen, 768 and 1024 threads were effectively tied overall;
+  the broader same-batch sweep below nominally favors 1024, but not by a
+  decisive margin over 512 or 768.
 - Removing the boundary-split path caused a small, mixed change across cases;
   its contribution is modest compared with stream scheduling.
 - Removing `-use_fast_math` had no measurable aggregate timing penalty in
   this run, and all six outputs remained accepted. It is a candidate to drop
   if a follow-up confirms the result and favors simpler numerical behavior.
+
+### Four-size Opt block-size sweep
+
+A separate five-run interleaved sweep compared 256, 512, 768, and 1024
+threads with Opt's 8-stream scheduling and math settings held fixed. Values
+are the sum of the six per-case median beamforming times from this batch.
+
+| Threads per block | Six-case sum of medians | Change vs 1024 | Cases with lowest median |
+|---:|---:|---:|---|
+| 256 | 5.5339 s | +2.2% | 01 |
+| 512 | 5.4658 s | +0.9% | 04 |
+| 768 | 5.4744 s | +1.1% | 02 |
+| 1024 | 5.4155 s | Reference | 03, 05, 06 |
+
+Paired 95% bootstrap intervals for the mean time ratio versus 1024 were
+1.0001–1.1052 for 256, 0.9906–1.0898 for 512, and 0.9784–1.0261 for 768
+(30 case/round pairs, 30,000 resamples). The 1024-thread block had the
+lowest aggregate median in this batch, but 512 and 768 were not
+distinguishable from it; the 256-thread result was only marginally slower.
+The best median varied by case, so 1024 is a reasonable aggregate default,
+not a proven universal optimum. Every block-size variant passed validation
+on all six cases. Raw measurements are in
+[`benchmarks/opt_block_size_timings.csv`](../benchmarks/opt_block_size_timings.csv).
 
 These are screening results, not proof that every remaining kernel-level
 optimization is necessary. Differences near 1% should be treated as ties

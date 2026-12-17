@@ -106,7 +106,10 @@ The matched 1024-thread NCU replay measured Opt at 12.41 ms versus Base at
 14.62 ms and counted about 52% fewer executed instructions. Opt's sampled
 stalls are concentrated in LG/MIO throttling rather than DRAM bandwidth;
 individual source-feature ablations did not show a statistically resolved
-stage-time change.
+stage-time change. A fresh five-run block-size sweep found 1024 threads
+nominally fastest in the six-case aggregate; 512 and 768 were within
+measurement uncertainty, while 256 was about 2.2% slower. See
+[`benchmarks/opt_block_size_timings.csv`](benchmarks/opt_block_size_timings.csv).
 
 ## Accuracy and verification
 
