@@ -74,6 +74,8 @@ beamforming-stage times; the geometric-mean speedup is 1.82x. See
 results and [`benchmarks/ablation_timings.csv`](benchmarks/ablation_timings.csv)
 for raw Opt ablations. The scheduling-only test that retains the Base kernel
 is in [`benchmarks/base_kernel_streaming_timings.csv`](benchmarks/base_kernel_streaming_timings.csv).
+Additional per-feature measurements are in
+[`benchmarks/per_kernel_ablation_timings.csv`](benchmarks/per_kernel_ablation_timings.csv).
 
 | Case | Base median | Opt median | Speedup |
 |---|---:|---:|---:|
@@ -100,6 +102,11 @@ block reduced the median stage time by about 4%, while Opt at the same block
 size remained about 13% faster. Matched Nsight Systems traces show that the
 advantage is not due to Opt having more streams or more kernel overlap. See
 the optimization report for trace details, raw timings, and limitations.
+The matched 1024-thread NCU replay measured Opt at 12.41 ms versus Base at
+14.62 ms and counted about 52% fewer executed instructions. Opt's sampled
+stalls are concentrated in LG/MIO throttling rather than DRAM bandwidth;
+individual source-feature ablations did not show a statistically resolved
+stage-time change.
 
 ## Accuracy and verification
 
@@ -126,10 +133,13 @@ Matched Nsight Compute profiles for Base and the checked-in Opt source are in
 [`docs/nsight/`](docs/nsight/). Both profiles use Case 01 and the same NCU
 sections. NCU reports one kernel launch, so its per-kernel duration does not
 include the multi-beam stream overlap reflected in the stage-level benchmark.
+Additional matched NCU profiles use 1024 threads and a 16-block grid for both
+Base and Opt, controlling for the earlier profile's launch-shape difference.
 Matched Nsight Systems traces for Base + 8 streams at 256 and 1024 threads
 per block, and Opt at 1024 threads, are also in [`docs/nsight/`](docs/nsight/).
 They show that Opt does not win by overlapping more kernels; the controlled
-stage timings and trace interpretation are in the optimization report.
+stage timings, per-feature ablations, and NCU interpretation are in the
+optimization report.
 
 ## License
 

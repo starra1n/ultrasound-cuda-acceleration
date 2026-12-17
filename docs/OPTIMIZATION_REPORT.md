@@ -192,7 +192,33 @@ These are screening results, not proof that every remaining kernel-level
 optimization is necessary. Differences near 1% should be treated as ties
 given the observed run-to-run variation. Shared-memory channel caching,
 TX-distance caching, row-base hoisting, and explicit FMA were not individually
-disabled in this ablation.
+disabled in this first screen; the follow-up ablations below test them.
+
+### Additional single-feature kernel ablations
+
+A second five-run, interleaved experiment kept Opt at 8 streams and 1024
+threads, then disabled or reverted one kernel change at a time. The table
+reports each variant's six-case sum of per-case median times relative to the
+Opt reference from this same batch (5.6408 s). The paired confidence interval
+is for the mean time ratio over the 30 case/round pairs, using a percentile
+bootstrap with 30,000 resamples; every interval includes 1.0.
+
+| Change from Opt | Change in sum of medians | Paired 95% CI for time ratio |
+|---|---:|---:|
+| Read channel positions from global memory (no shared cache) | +0.9% | 0.991–1.063 |
+| Recompute TX distance in the TX loop (no distance array) | -1.3% | 0.964–1.017 |
+| Use division/modulo for sample mapping | +1.3% | 0.994–1.089 |
+| Recompute RF row base at interpolation taps | +1.7% | 0.997–1.085 |
+| Replace explicit FMA with ordinary multiply-add expressions | -0.7% | 0.962–1.017 |
+| Restore unfactored sample-time arithmetic | +1.3% | 0.984–1.071 |
+
+All six variants passed validation on all six cases. The timing differences
+are small relative to run-to-run variation, and the paired intervals do not
+establish a measurable effect for any one of these changes. This does not
+prove that the changes have no value in combination; it means their
+individual contribution is not resolved by these measurements. Raw results
+are in
+[`benchmarks/per_kernel_ablation_timings.csv`](../benchmarks/per_kernel_ablation_timings.csv).
 
 ### Why these optimization directions
 
@@ -213,23 +239,24 @@ hypotheses about its repeated work:
 
 Changes were screened with timing experiments, and candidate mainline
 changes were checked for output correctness rather than assumed to be
-beneficial. The current paired Nsight Compute profiles show higher Opt
-occupancy, but also a longer Case 01 kernel duration. This is a useful
-reminder that occupancy is a diagnostic metric, not the optimization goal,
-and that no single counter proves a speedup.
+beneficial. The matched NCU comparison below shows that Opt executes fewer
+instructions, but also has more load/store-pipeline stalls and fewer eligible
+warps. Occupancy and stall counters describe bottlenecks; neither alone is a
+speedup measurement.
 
-### Opt profile analysis
+### Earlier Opt profile analysis
 
-The Case 01 Nsight Compute profile measured a 12.33 ms kernel duration and
-65.87% achieved occupancy. It averaged 7.91 active warps and 1.08 eligible
-warps per scheduler. The L1/TEX hit rate was 96.72%, and DRAM throughput was
-3.85%.
+The earlier Case 01 Nsight Compute profile measured a 12.33 ms kernel
+duration and 65.87% achieved occupancy. It averaged 7.91 active warps and
+1.08 eligible warps per scheduler. The L1/TEX hit rate was 96.72%, and DRAM
+throughput was 3.85%.
 
-Compared with Base, the profile shows higher occupancy and more eligible
-warps per scheduler, while cache hit rates are similar and measured DRAM
-throughput is lower. The warp-cycles-per-issued-instruction counter was
-19.13, compared with 7.53 for Base. These counters describe different
-execution characteristics; none alone establishes overall performance.
+Compared with the earlier Base profile, this profile shows higher occupancy
+and more eligible warps per scheduler, while cache hit rates are similar and
+measured DRAM throughput is lower. The warp-cycles-per-issued-instruction
+counter was 19.13, compared with 7.53 for Base. These counters describe
+different execution characteristics; none alone establishes overall
+performance.
 
 ## Profile Comparison
 
@@ -253,11 +280,44 @@ Compute sections. Each report used 18 replay passes.
 | Eligible warps per scheduler | 0.48 | 1.08 |
 | Warp cycles per issued instruction | 7.53 | 19.13 |
 
-The profiled Opt kernel took longer in this Case 01 launch. This is a
-single-kernel Nsight measurement with different launch configurations, not
-an end-to-end benchmark; it should not be used to conclude that Opt is
-slower overall. The matched beamforming-stage benchmark above shows that
-the complete multi-beam workload is faster with Opt.
+This earlier pair did not match launch geometry: Base launched 64 blocks of
+256 threads, while Opt launched 16 blocks of 1024 threads. On the RTX 3070's
+46 SMs, the Opt grid exposes only 16 CTAs to an isolated replay; NCU reports
+0.35 waves per SM and warns that the grid is too small to fill the device.
+This explains why the isolated profile can make Base appear faster: its
+64-block grid offers more parallel CTAs when no other stream's kernel is
+running. It does not represent the live multi-stream stage.
+
+### Matched 1024-thread NCU comparison
+
+To control for that launch-shape difference, the Base kernel body was kept
+unchanged and its block size was set to 1024, matching Opt's 16-block grid.
+Both current implementations were profiled with the same eight NCU sections,
+Case 01, and one selected kernel launch.
+
+| Metric | Base, 1024 threads | Opt, 1024 threads |
+|---|---:|---:|
+| Kernel duration | 14.62 ms | 12.41 ms |
+| Executed instructions | 1.106 billion | 0.530 billion |
+| SM throughput | 28.95% | 32.93% |
+| L1/TEX throughput | 84.81% | 97.15% |
+| L1/TEX hit rate | 97.35% | 96.72% |
+| DRAM throughput | 3.19% | 3.70% |
+| Eligible warps per scheduler | 2.63 | 1.08 |
+| LG throttle stall cycles per issued instruction | 0.39 | 6.33 |
+| MIO throttle stall cycles per issued instruction | 0.01 | 2.51 |
+
+With the same launch shape, Opt's isolated launch is about 15% faster and
+executes about 52% fewer instructions. Its leading sampled stalls shift to
+LG and MIO throttling, while DRAM throughput remains below 4% for both
+versions and L1/TEX hit rates remain above 96%. This points to load/store
+instruction-queue pressure and low warp eligibility in Opt, not saturation
+of external DRAM bandwidth. The reduced instruction count more than
+compensates in this isolated launch, but NCU replay still does not reproduce
+the concurrency of the full 8-stream workload.
+
+- [Matched Base NCU profile](./nsight/base_stream8_1024_matched_case01.ncu-repz)
+- [Matched Opt NCU profile](./nsight/opt_stream8_1024_matched_case01.ncu-repz)
 
 ### Why the single-kernel profile can differ from beamforming runtime
 
